@@ -37,6 +37,18 @@ run `touch rs/pocket_ic_server/build.rs` and rebuild.
 
 The test canister is [`cap_canister.wat`](cap_canister.wat), written by hand.
 
+### Motoko end-to-end test
+
+[`tests/motoko_e2e.rs`](tests/motoko_e2e.rs) runs the samples `Bucket.mo`,
+`Transcoder.mo` and `Alice.mo` from `samples/capabilities/` of the Motoko
+repository (research-ag/motoko, branch `caps-prototype`). Compile them with
+that branch's `moc --experimental-capabilities X.mo -o X.wasm` and point
+`MOTOKO_CAPS_WASM_DIR` at the directory holding the three `.wasm` files.
+Without it the test is skipped.
+
+Building `pocket-ic-server` also needs `protoc`, `libunwind-dev` and a `moc`
+on `PATH` (for the NNS lifeline canister).
+
 ## Prototype limitations
 
 - **Cross-subnet trust.** A capability is a plain `(target, badge)` value
