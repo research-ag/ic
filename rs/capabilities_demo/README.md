@@ -5,6 +5,10 @@ Kernel-held capabilities for canisters. Each canister has a capability list
 A capability is `(target canister, badge)`. The badge is chosen by the target
 when it mints the capability.
 
+The design of the whole approach (replica and Motoko), with its rationale,
+limitations and open questions, is in [`CAPABILITIES.md`](../../CAPABILITIES.md)
+at the repository root.
+
 ## System API (`ic0`)
 
 | Function | Description |
