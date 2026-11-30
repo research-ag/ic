@@ -80,6 +80,30 @@ impl CapabilityState {
         self.pending_reply_caps.clear();
     }
 
+    /// Reverts `begin_message`: removes the capabilities installed for the
+    /// current message from the c-list, rewinds `next_handle` and clears the
+    /// transient execution context.
+    ///
+    /// Used when a deterministic time slicing (DTS) execution is paused: the
+    /// clean canister state kept while the execution is paused must not
+    /// contain the message's capabilities. Otherwise, if the execution is
+    /// aborted and restarted, they would be installed a second time. Instead,
+    /// every resume (and every restart) calls `begin_message` on the clean
+    /// state again, which installs them under the same handles, and only the
+    /// state of the finished execution keeps them.
+    pub fn undo_begin_message(&mut self) {
+        // `begin_message` assigns consecutive handles starting at the then
+        // `next_handle`, and nothing modifies the c-list of the clean state
+        // between `begin_message` and this call.
+        let count = self.message_caps.len() as u32;
+        for handle in self.message_caps.drain(..) {
+            self.clist.remove(&handle);
+        }
+        self.next_handle = self.next_handle.wrapping_sub(count);
+        self.message_badge = None;
+        self.pending_reply_caps.clear();
+    }
+
     /// Clears the transient execution context.
     pub fn clear_message_context(&mut self) {
         self.message_caps.clear();

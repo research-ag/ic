@@ -129,18 +129,12 @@ pub fn execute_call_or_task(
     // Capabilities prototype: install the capabilities carried by the request
     // into the callee's c-list and record the invoked badge, so that they are
     // visible to the execution (via `ic0.msg_cap_*` / `ic0.msg_badge`).
-    let (clean_canister, suppress_caller) = {
-        let mut canister = clean_canister;
-        let caps = match &call_or_task {
-            CanisterCallOrTask::Update(CanisterCall::Request(request)) => request.caps(),
-            _ => Default::default(),
-        };
-        canister
-            .system_state
-            .capabilities
-            .begin_message(&caps.attached, caps.invoked_badge);
-        (canister, caps.suppress_caller)
-    };
+    // If the execution gets paused, this is undone on the clean state that is
+    // kept while paused and redone on every resume (see
+    // `CapabilityState::undo_begin_message`), so that an aborted and restarted
+    // execution installs the capabilities only once.
+    let mut clean_canister = clean_canister;
+    let suppress_caller = begin_message_caps(&mut clean_canister, &call_or_task);
     // The caller observed by the callee: anonymous if the caller suppressed it.
     let observed_caller = |sender: &ic_types::PrincipalId| {
         if suppress_caller {
@@ -255,6 +249,11 @@ pub fn execute_call_or_task(
                 paused_helper: helper.pause(slice.executed_instructions),
                 original,
             });
+            let mut clean_canister = clean_canister;
+            clean_canister
+                .system_state
+                .capabilities
+                .undo_begin_message();
             ExecuteMessageResult::Paused {
                 canister: clean_canister,
                 paused_execution,
@@ -783,7 +782,7 @@ struct PausedCallOrTaskExecution {
 impl PausedExecution for PausedCallOrTaskExecution {
     fn resume(
         self: Box<Self>,
-        clean_canister: CanisterState,
+        mut clean_canister: CanisterState,
         round: RoundContext,
         round_limits: &mut RoundLimits,
         subnet_memory_saturation: ResourceSaturation,
@@ -797,6 +796,10 @@ impl PausedExecution for PausedCallOrTaskExecution {
             self.original.method,
             clean_canister.canister_id(),
         );
+        // Capabilities prototype: re-install the capabilities carried by the
+        // request (under the same handles as in the first slice, because the
+        // c-list of the clean state did not change while paused).
+        begin_message_caps(&mut clean_canister, &self.original.call_or_task);
         let executed_wasm_instructions = self.paused_helper.executed_wasm_instructions;
         let helper = match CallOrTaskHelper::resume(
             &clean_canister,
@@ -848,6 +851,11 @@ impl PausedExecution for PausedCallOrTaskExecution {
                     paused_helper: helper.pause(slice.executed_instructions),
                     original: self.original,
                 });
+                let mut clean_canister = clean_canister;
+                clean_canister
+                    .system_state
+                    .capabilities
+                    .undo_begin_message();
                 ExecuteMessageResult::Paused {
                     canister: clean_canister,
                     paused_execution,
@@ -907,6 +915,22 @@ impl PausedExecution for PausedCallOrTaskExecution {
     fn input(&self) -> CanisterMessageOrTask {
         into_message_or_task(self.original.call_or_task.clone())
     }
+}
+
+/// Capabilities prototype: installs the capabilities carried by the request
+/// (if any) into the c-list of `canister` and sets up the transient
+/// per-message capability context. Returns whether the caller suppressed its
+/// identity.
+fn begin_message_caps(canister: &mut CanisterState, call_or_task: &CanisterCallOrTask) -> bool {
+    let caps = match call_or_task {
+        CanisterCallOrTask::Update(CanisterCall::Request(request)) => request.caps(),
+        _ => Default::default(),
+    };
+    canister
+        .system_state
+        .capabilities
+        .begin_message(&caps.attached, caps.invoked_badge);
+    caps.suppress_caller
 }
 
 fn into_message_or_task(call_or_task: CanisterCallOrTask) -> CanisterMessageOrTask {

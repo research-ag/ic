@@ -3726,3 +3726,141 @@ fn dts_finished_log_emitted_for_long_cleanup_callback() {
             ),
         );
 }
+
+/// Capabilities prototype: a canister whose `go` update method calls the
+/// canister whose principal is given as argument (method `work`). The reply
+/// callback burns instructions (so that it is sliced by DTS) and then replies
+/// with `[msg_cap_count][msg_cap_get(0)][msg_cap_get(1)]` (as little-endian
+/// `u32`s).
+const CAPS_LONG_CALLBACK_WAT: &str = r#"
+    (module
+        (import "ic0" "msg_arg_data_size" (func $arg_size (result i32)))
+        (import "ic0" "msg_arg_data_copy" (func $arg_copy (param i32 i32 i32)))
+        (import "ic0" "call_new" (func $call_new (param i32 i32 i32 i32 i32 i32 i32 i32)))
+        (import "ic0" "call_perform" (func $call_perform (result i32)))
+        (import "ic0" "msg_reply_data_append" (func $reply_append (param i32 i32)))
+        (import "ic0" "msg_reply" (func $reply))
+        (import "ic0" "msg_cap_count" (func $msg_cap_count (result i32)))
+        (import "ic0" "msg_cap_get" (func $msg_cap_get (param i32) (result i32)))
+        (memory 1)
+        (table funcref (elem $on_reply))
+        (data (i32.const 100) "work")
+        (func $on_reply (param $env i32) (local i32)
+            (loop $burn
+                (local.set 1 (i32.add (local.get 1) (i32.const 1)))
+                (br_if $burn (i32.lt_u (local.get 1) (i32.const 200000))))
+            (i32.store (i32.const 0) (call $msg_cap_count))
+            (i32.store (i32.const 4) (call $msg_cap_get (i32.const 0)))
+            (i32.store (i32.const 8) (call $msg_cap_get (i32.const 1)))
+            (call $reply_append (i32.const 0) (i32.const 12))
+            (call $reply))
+        (func (export "canister_update go")
+            (call $arg_copy (i32.const 200) (i32.const 0) (call $arg_size))
+            (call $call_new
+                (i32.const 200) (call $arg_size) (i32.const 100) (i32.const 4)
+                (i32.const 0) (i32.const 0) (i32.const 0) (i32.const 0))
+            (drop (call $call_perform)))
+    )"#;
+
+/// Capabilities prototype: the capabilities carried by a reply are installed
+/// into the caller's c-list exactly once, even if the DTS execution of the
+/// response callback is paused, aborted and restarted (several times).
+#[test]
+fn dts_abort_installs_reply_capabilities_once() {
+    use ic_replicated_state::InputQueueType;
+    use ic_test_utilities_types::ids::canister_test_id;
+    use ic_types::messages::{Capability, Payload, RequestOrResponse, Response};
+
+    let mut test = ExecutionTestBuilder::new()
+        .with_instruction_limit(1_000_000_000)
+        .with_slice_instruction_limit(100_000)
+        .with_manual_execution()
+        // Uses only WAT canisters.
+        .with_precompiled_universal_canister(false)
+        .build();
+
+    let a_id = test.canister_from_wat(CAPS_LONG_CALLBACK_WAT).unwrap();
+    let b_id = canister_test_id(55);
+
+    // Canister A calls B.
+    let (ingress_id, _) = test.ingress_raw(a_id, "go", b_id.get().to_vec());
+    test.execute_message(a_id);
+    let outputs: Vec<_> = test.canister_state_mut(a_id).output_into_iter().collect();
+    assert_eq!(outputs.len(), 1);
+    let RequestOrResponse::Request(request) = &outputs[0] else {
+        panic!("expected a request, got {:?}", outputs[0]);
+    };
+
+    // B replies with two capabilities attached.
+    let caps = vec![
+        Capability {
+            target: canister_test_id(100),
+            badge: 1,
+        },
+        Capability {
+            target: canister_test_id(101),
+            badge: 2,
+        },
+    ];
+    let response = Response {
+        originator: a_id,
+        respondent: b_id,
+        originator_reply_callback: request.sender_reply_callback,
+        refund: request.payment,
+        response_payload: Payload::Data(vec![]),
+        deadline: request.deadline,
+        caps: caps.clone(),
+    };
+    test.canister_state_mut(a_id)
+        .push_input(
+            RequestOrResponse::Response(response.into()),
+            &mut (1_i64 << 40),
+            ic_registry_subnet_type::SubnetType::Application,
+            InputQueueType::LocalSubnet,
+        )
+        .unwrap();
+
+    let assert_clist_empty = |test: &ExecutionTest| {
+        let state = &test.canister_state(a_id).system_state.capabilities;
+        assert!(state.clist.is_empty(), "{:?}", state.clist);
+        assert_eq!(state.next_handle, 0);
+    };
+
+    // Pause, resume (paused again) and abort the response callback, twice:
+    // the clean state never contains the capabilities.
+    for _ in 0..2 {
+        test.execute_slice(a_id);
+        assert_eq!(
+            test.canister_state(a_id).next_execution(),
+            NextExecution::ContinueLong,
+        );
+        assert_clist_empty(&test);
+        test.execute_slice(a_id);
+        assert_eq!(
+            test.canister_state(a_id).next_execution(),
+            NextExecution::ContinueLong,
+        );
+        assert_clist_empty(&test);
+        test.abort_all_paused_executions();
+        assert_clist_empty(&test);
+    }
+
+    // Execute the response callback again (over several slices); it succeeds
+    // and saw the capabilities under handles 0 and 1.
+    test.execute_message(a_id);
+    let result = check_ingress_status(test.ingress_status(&ingress_id)).unwrap();
+    let WasmResult::Reply(data) = result else {
+        panic!("expected a reply, got {result:?}");
+    };
+    let words: Vec<u32> = data
+        .chunks(4)
+        .map(|w| u32::from_le_bytes(w.try_into().unwrap()))
+        .collect();
+    assert_eq!(words, vec![2, 0, 1]);
+
+    // Each capability is installed exactly once.
+    let state = &test.canister_state(a_id).system_state.capabilities;
+    let expected: BTreeMap<u32, Capability> = [(0, caps[0]), (1, caps[1])].into_iter().collect();
+    assert_eq!(state.clist, expected);
+    assert_eq!(state.next_handle, 2);
+}

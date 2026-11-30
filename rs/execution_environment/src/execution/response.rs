@@ -900,7 +900,7 @@ impl PausedExecution for PausedResponseExecution {
     ///   then it will return the clean canister state.
     fn resume(
         self: Box<Self>,
-        clean_canister: CanisterState,
+        mut clean_canister: CanisterState,
         round: RoundContext,
         round_limits: &mut RoundLimits,
         subnet_memory_saturation: ResourceSaturation,
@@ -914,6 +914,13 @@ impl PausedExecution for PausedResponseExecution {
             self.original.callback_id,
             clean_canister.canister_id(),
         );
+        // Capabilities prototype: re-install the capabilities carried by the
+        // reply (under the same handles as in the first slice, because the
+        // c-list of the clean state did not change while paused).
+        clean_canister
+            .system_state
+            .capabilities
+            .begin_message(&self.original.message.caps, None);
         // The height of the `clean_canister` state increases with every call of
         // `resume()`. We re-create the helper based on `clean_canister` so that
         // the Wasm state changes are applied to the up-to-date state.
@@ -1031,7 +1038,7 @@ impl PausedExecution for PausedCleanupExecution {
     ///   clean canister state.
     fn resume(
         self: Box<Self>,
-        clean_canister: CanisterState,
+        mut clean_canister: CanisterState,
         round: RoundContext,
         round_limits: &mut RoundLimits,
         subnet_memory_saturation: ResourceSaturation,
@@ -1045,6 +1052,13 @@ impl PausedExecution for PausedCleanupExecution {
             self.original.callback_id,
             clean_canister.canister_id(),
         );
+        // Capabilities prototype: re-install the capabilities carried by the
+        // reply (under the same handles as in the first slice, because the
+        // c-list of the clean state did not change while paused).
+        clean_canister
+            .system_state
+            .capabilities
+            .begin_message(&self.original.message.caps, None);
         // The height of the `clean_canister` state increases with every call of
         // `resume()`. We re-create the helper based on `clean_state` so that
         // the Wasm state changes are applied to the up-to-date state.
@@ -1186,7 +1200,10 @@ pub fn execute_response(
 
     // Capabilities prototype: install the capabilities carried by the reply
     // into the c-list, so that the callback can access them via
-    // `ic0.msg_cap_count` / `ic0.msg_cap_get`.
+    // `ic0.msg_cap_count` / `ic0.msg_cap_get`. If the execution gets paused,
+    // this is undone on the clean state that is kept while paused and redone
+    // on every resume (see `CapabilityState::undo_begin_message`), so that an
+    // aborted and restarted execution installs the capabilities only once.
     let mut clean_canister = clean_canister;
     clean_canister
         .system_state
@@ -1418,6 +1435,11 @@ fn process_response_result(
                 reserved_cleanup_instructions,
                 original,
             });
+            let mut clean_canister = clean_canister;
+            clean_canister
+                .system_state
+                .capabilities
+                .undo_begin_message();
             ExecuteMessageResult::Paused {
                 canister: clean_canister,
                 paused_execution,
@@ -1521,6 +1543,11 @@ fn process_cleanup_result(
                 callback_err,
                 original,
             });
+            let mut clean_canister = clean_canister;
+            clean_canister
+                .system_state
+                .capabilities
+                .undo_begin_message();
             ExecuteMessageResult::Paused {
                 canister: clean_canister,
                 paused_execution,

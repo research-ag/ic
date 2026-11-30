@@ -37,6 +37,15 @@ run `touch rs/pocket_ic_server/build.rs` and rebuild.
 
 The test canister is [`cap_canister.wat`](cap_canister.wat), written by hand.
 
+Two unit tests in `rs/execution_environment` check that incoming capabilities
+are installed exactly once when a deterministic time slicing (DTS) execution
+is paused, aborted and restarted (`dts_abort_installs_request_capabilities_once`
+and `dts_abort_installs_reply_capabilities_once`):
+
+```bash
+cargo test --release -p ic-execution-environment --lib -- installs_
+```
+
 ### Motoko end-to-end test
 
 [`tests/motoko_e2e.rs`](tests/motoko_e2e.rs) runs the samples `Bucket.mo`,
@@ -64,9 +73,6 @@ on `PATH` (for the NNS lifeline canister).
 - **Message encoding.** The new message fields are encoded only when present,
   so the encoding of existing messages is unchanged. There is no
   `CertificationVersion` bump.
-- **Deterministic time slicing (DTS).** If a long execution is aborted and
-  restarted, the incoming capabilities are installed into the c-list twice,
-  under two different handles.
 - **No cycles charge for c-list storage.** Composite queries and replicated
   queries cannot use capabilities.
 - **Reply capabilities.** `msg_reply_attach_cap` must be called in the same
