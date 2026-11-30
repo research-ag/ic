@@ -14,7 +14,7 @@
 
 use candid::{Decode, Encode, Principal};
 use pocket_ic::{PocketIc, PocketIcBuilder};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 const ENV_WASM_DIR: &str = "MOTOKO_CAPS_WASM_DIR";
 
@@ -28,7 +28,7 @@ fn wasm_dir() -> Option<PathBuf> {
     }
 }
 
-fn install(pic: &PocketIc, subnet: Option<Principal>, dir: &PathBuf, name: &str) -> Principal {
+fn install(pic: &PocketIc, subnet: Option<Principal>, dir: &Path, name: &str) -> Principal {
     let path = dir.join(format!("{name}.wasm"));
     let wasm = std::fs::read(&path).unwrap_or_else(|e| panic!("cannot read {path:?}: {e}"));
     let id = match subnet {
@@ -68,7 +68,10 @@ fn run_scenario(pic: &PocketIc, bucket: Principal, transcoder: Principal, alice:
             .contains("this method requires a folder capability"),
         "{err:?}"
     );
-    println!("put/get without capability rejected: {}", err.reject_message);
+    println!(
+        "put/get without capability rejected: {}",
+        err.reject_message
+    );
 
     // Alice opens a folder (gets its root capability) and uploads a file.
     let r = pic
@@ -84,7 +87,12 @@ fn run_scenario(pic: &PocketIc, bucket: Principal, transcoder: Principal, alice:
 
     // Calling the transcoder directly, without capabilities, does not work.
     let err = pic
-        .update_call(transcoder, user(), "transcode", Encode!(&"holiday.mov").unwrap())
+        .update_call(
+            transcoder,
+            user(),
+            "transcode",
+            Encode!(&"holiday.mov").unwrap(),
+        )
         .unwrap_err();
     assert!(
         err.reject_message
@@ -107,7 +115,10 @@ fn run_scenario(pic: &PocketIc, bucket: Principal, transcoder: Principal, alice:
         .update_call(transcoder, user(), "probeLease", Encode!().unwrap())
         .unwrap();
     let msg = Decode!(&r, String).unwrap();
-    assert!(msg.contains("has been revoked"), "lease still usable: {msg}");
+    assert!(
+        msg.contains("has been revoked"),
+        "lease still usable: {msg}"
+    );
     println!("transcoder's retained lease: {msg}");
 
     // Alice's own root capability still works (a second job succeeds).

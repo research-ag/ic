@@ -15,7 +15,7 @@
 
 use candid::{Decode, Encode, Principal};
 use pocket_ic::{PocketIc, PocketIcBuilder};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 const ENV_WASM_DIR: &str = "MOTOKO_CAPS_WASM_DIR";
 
@@ -23,7 +23,7 @@ fn user() -> Principal {
     Principal::from_slice(&[0xAB; 29])
 }
 
-fn install(pic: &PocketIc, dir: &PathBuf, name: &str) -> Principal {
+fn install(pic: &PocketIc, dir: &Path, name: &str) -> Principal {
     let path = dir.join(format!("{name}.wasm"));
     let wasm = std::fs::read(&path).unwrap_or_else(|e| panic!("cannot read {path:?}: {e}"));
     let id = pic.create_canister();

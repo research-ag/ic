@@ -68,7 +68,7 @@ fn raw_calls_with_capabilities() {
     let r = pic
         .update_call(caller, user(), "getCap", Encode!(&target).unwrap())
         .unwrap();
-    assert_eq!(Decode!(&r, Nat).unwrap(), Nat::from(1u32));
+    assert_eq!(Decode!(&r, Nat).unwrap(), Nat::from(1_u32));
 
     // Invoke through the capability (callee replaced by the target).
     let w = whoami(&pic, caller, "invokeWhoami", Encode!(&false).unwrap());

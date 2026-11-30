@@ -182,7 +182,10 @@ fn run_scenario(pic: &PocketIc, target: Principal, holder: Principal, third: Pri
 
     // 5. Capabilities cannot be forged: an unknown handle traps.
     let err = invoke_whoami(pic, third, h3 + 1000, 0).unwrap_err();
-    assert!(err.reject_message.contains("invalid capability handle"), "{err:?}");
+    assert!(
+        err.reject_message.contains("invalid capability handle"),
+        "{err:?}"
+    );
     println!("forged handle rejected: {}", err.reject_message);
 
     // 6. A second, independently revocable capability.
@@ -190,7 +193,7 @@ fn run_scenario(pic: &PocketIc, target: Principal, holder: Principal, third: Pri
 
     // 7. Revocation (by the target): all capabilities with badge 7 stop
     // working, everywhere, including the delegated copy.
-    pic.update_call(target, user(), "revoke", 7u64.to_le_bytes().to_vec())
+    pic.update_call(target, user(), "revoke", 7_u64.to_le_bytes().to_vec())
         .unwrap();
     let err = invoke_whoami(pic, holder, h, 0).unwrap_err();
     assert!(err.reject_message.contains("revoked"), "{err:?}");
@@ -198,13 +201,19 @@ fn run_scenario(pic: &PocketIc, target: Principal, holder: Principal, third: Pri
     assert!(err.reject_message.contains("revoked"), "{err:?}");
     println!("after revocation: {}", err.reject_message);
     // ... but badge 8 still works.
-    assert_eq!(invoke_whoami(pic, holder, h_other, 0).unwrap().badge, Some(8));
+    assert_eq!(
+        invoke_whoami(pic, holder, h_other, 0).unwrap().badge,
+        Some(8)
+    );
 
     // 8. Dropping a capability removes it from the c-list.
     pic.update_call(holder, user(), "drop", h_other.to_le_bytes().to_vec())
         .unwrap();
     let err = invoke_whoami(pic, holder, h_other, 0).unwrap_err();
-    assert!(err.reject_message.contains("invalid capability handle"), "{err:?}");
+    assert!(
+        err.reject_message.contains("invalid capability handle"),
+        "{err:?}"
+    );
 }
 
 #[test]
