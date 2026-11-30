@@ -102,6 +102,86 @@ impl RequestMetadata {
     }
 }
 
+/// Capabilities prototype: an unforgeable, kernel-held reference to a canister
+/// (`target`), tagged with a `badge` chosen by the target when minting it.
+///
+/// Canister code never sees `Capability` values directly, only handles into
+/// its own capability list (c-list), which is maintained by the replica.
+#[derive(
+    Copy, Clone, Eq, PartialEq, Ord, PartialOrd, Hash, Debug, Deserialize, Serialize,
+)]
+#[cfg_attr(test, derive(ExhaustiveSet))]
+pub struct Capability {
+    pub target: CanisterId,
+    pub badge: u64,
+}
+
+/// Capabilities prototype: the capability-related part of a `Request`.
+#[derive(Clone, Eq, PartialEq, Hash, Debug, Default, Deserialize, Serialize)]
+#[cfg_attr(test, derive(ExhaustiveSet))]
+pub struct RequestCaps {
+    /// Badge of the capability through which this request was sent, if any.
+    /// The receiver is always `target` of that capability.
+    pub invoked_badge: Option<u64>,
+    /// Capabilities transferred to the receiver along with this request.
+    pub attached: Vec<Capability>,
+    /// If set, the callee observes the anonymous principal as its caller.
+    /// (`Request::sender` is still used for routing the response.)
+    pub suppress_caller: bool,
+}
+
+impl RequestCaps {
+    pub fn is_empty(&self) -> bool {
+        self.invoked_badge.is_none() && self.attached.is_empty() && !self.suppress_caller
+    }
+}
+
+impl From<&Capability> for pb_queues::Capability {
+    fn from(cap: &Capability) -> Self {
+        Self {
+            target: Some(pb_types::CanisterId::from(cap.target)),
+            badge: cap.badge,
+        }
+    }
+}
+
+impl TryFrom<pb_queues::Capability> for Capability {
+    type Error = ProxyDecodeError;
+
+    fn try_from(cap: pb_queues::Capability) -> Result<Self, Self::Error> {
+        Ok(Self {
+            target: try_from_option_field(cap.target, "Capability::target")?,
+            badge: cap.badge,
+        })
+    }
+}
+
+impl From<&RequestCaps> for pb_queues::RequestCaps {
+    fn from(caps: &RequestCaps) -> Self {
+        Self {
+            invoked_badge: caps.invoked_badge,
+            attached: caps.attached.iter().map(Into::into).collect(),
+            suppress_caller: caps.suppress_caller,
+        }
+    }
+}
+
+impl TryFrom<pb_queues::RequestCaps> for RequestCaps {
+    type Error = ProxyDecodeError;
+
+    fn try_from(caps: pb_queues::RequestCaps) -> Result<Self, Self::Error> {
+        Ok(Self {
+            invoked_badge: caps.invoked_badge,
+            attached: caps
+                .attached
+                .into_iter()
+                .map(Capability::try_from)
+                .collect::<Result<_, _>>()?,
+            suppress_caller: caps.suppress_caller,
+        })
+    }
+}
+
 /// Canister-to-canister request message.
 #[derive(Clone, Eq, PartialEq, Hash, Deserialize, Serialize, ValidateEq)]
 #[cfg_attr(test, derive(ExhaustiveSet))]
@@ -125,9 +205,19 @@ pub struct Request {
     /// checkpoints, but not part of the canonical (XNet stream) encoding. Boxed,
     /// so that it only takes up the size of a pointer in all other requests.
     pub effective_canister_id: Option<Box<CanisterId>>,
+    /// Capabilities prototype: invoked badge, attached capabilities and caller
+    /// suppression. Boxed (and `None` when empty), so that it only takes up the
+    /// size of a pointer in all other requests.
+    #[serde(default)]
+    pub caps: Option<Box<RequestCaps>>,
 }
 
 impl Request {
+    /// Capabilities prototype: the capability part of this request (empty if none).
+    pub fn caps(&self) -> RequestCaps {
+        self.caps.as_deref().cloned().unwrap_or_default()
+    }
+
     /// Returns the sender of this `Request`.
     pub fn sender(&self) -> CanisterId {
         self.sender
@@ -346,6 +436,7 @@ impl std::fmt::Debug for Request {
             metadata,
             deadline,
             effective_canister_id,
+            caps,
         } = self;
         f.debug_struct("Request")
             .field("receiver", receiver)
@@ -357,6 +448,7 @@ impl std::fmt::Debug for Request {
             .field("metadata", metadata)
             .field("deadline", deadline)
             .field("effective_canister_id", effective_canister_id)
+            .field("caps", caps)
             .finish()
     }
 }
@@ -548,6 +640,10 @@ pub struct Response {
     pub response_payload: Payload,
     /// If non-zero, this is a best-effort call.
     pub deadline: CoarseTime,
+    /// Capabilities prototype: capabilities transferred to the originator
+    /// along with this (reply) response.
+    #[serde(default)]
+    pub caps: Vec<Capability>,
 }
 
 impl Response {
@@ -577,6 +673,7 @@ impl Hash for Response {
             refund,
             response_payload,
             deadline,
+            caps,
         } = self;
 
         originator.hash(state);
@@ -587,6 +684,9 @@ impl Hash for Response {
 
         if *deadline != NO_DEADLINE {
             deadline.hash(state);
+        }
+        if !caps.is_empty() {
+            caps.hash(state);
         }
     }
 }
@@ -778,6 +878,9 @@ impl CountBytes for Request {
                 .effective_canister_id
                 .as_ref()
                 .map_or(0, |_| size_of::<CanisterId>())
+            + self.caps.as_ref().map_or(0, |caps| {
+                size_of::<RequestCaps>() + caps.attached.len() * size_of::<Capability>()
+            })
             + self.payload_size_bytes().get() as usize
     }
 }
@@ -790,6 +893,7 @@ impl CountBytes for Response {
     fn count_bytes(&self) -> usize {
         size_of::<RequestOrResponse>()
             + size_of::<Response>()
+            + self.caps.len() * size_of::<Capability>()
             + self.payload_size_bytes().get() as usize
     }
 }
@@ -882,6 +986,7 @@ impl From<&Request> for pb_queues::Request {
                 .effective_canister_id
                 .as_deref()
                 .map(|id| pb_types::CanisterId::from(*id)),
+            caps: req.caps.as_deref().map(Into::into),
         }
     }
 }
@@ -914,6 +1019,12 @@ impl TryFrom<pb_queues::Request> for Request {
                 .effective_canister_id
                 .map(CanisterId::try_from)
                 .transpose()?
+                .map(Box::new),
+            caps: req
+                .caps
+                .map(RequestCaps::try_from)
+                .transpose()?
+                .filter(|caps| !caps.is_empty())
                 .map(Box::new),
         })
     }
@@ -955,6 +1066,7 @@ impl From<&Response> for pb_queues::Response {
             )),
             cycles_refund: Some((rep.refund).into()),
             deadline_seconds: rep.deadline.as_secs_since_unix_epoch(),
+            caps: rep.caps.iter().map(Into::into).collect(),
         }
     }
 }
@@ -973,6 +1085,11 @@ impl TryFrom<pb_queues::Response> for Response {
                 "Response::response_payload",
             )?,
             deadline: CoarseTime::from_secs_since_unix_epoch(rep.deadline_seconds),
+            caps: rep
+                .caps
+                .into_iter()
+                .map(Capability::try_from)
+                .collect::<Result<_, _>>()?,
         })
     }
 }

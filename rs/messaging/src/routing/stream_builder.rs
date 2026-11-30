@@ -268,6 +268,7 @@ impl StreamBuilderImpl {
                         ),
                     ),
                     deadline: req.deadline,
+                    caps: Vec::new(),
                 }
                 .into(),
                 // Arbitrary large amount, pushing a response always returns memory.
@@ -1000,6 +1001,7 @@ pub(crate) fn generate_reject_responses_for_deleted_subnets(
                         ),
                     ),
                     deadline: callback.deadline,
+                    caps: Vec::new(),
                 })));
             }
         }

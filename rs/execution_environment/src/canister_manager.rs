@@ -3202,6 +3202,7 @@ pub fn uninstall_canister(
                         "Canister has been uninstalled.",
                     )),
                     deadline: *deadline,
+                    caps: Vec::new(),
                 })),
                 CallOrigin::CanisterQuery(..) | CallOrigin::Query(..) => fatal!(
                     log,

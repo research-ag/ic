@@ -553,6 +553,21 @@ message CanisterStateBits {
   SnapshotVisibility snapshot_visibility = 64;
   // Status visibility for the canister.
   StatusVisibility status_visibility = 69;
+  // Capabilities prototype: the canister's c-list and revoked badges.
+  CapabilityState capabilities = 74;
+}
+
+// Capabilities prototype.
+message CListEntry {
+  uint32 handle = 1;
+  state.queues.v1.Capability capability = 2;
+}
+
+// Capabilities prototype.
+message CapabilityState {
+  repeated CListEntry clist = 1;
+  uint32 next_handle = 2;
+  repeated uint64 revoked_badges = 3;
 }
 
 message CanisterToCanisterMetrics {

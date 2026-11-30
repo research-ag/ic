@@ -1,0 +1,14 @@
+[package]
+name = "ic-capabilities-demo"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+description = "Capabilities prototype: PocketIC tests with hand-written Wasm canisters"
+documentation.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+candid = { workspace = true }
+pocket-ic = { path = "../../packages/pocket-ic" }
+wat = { workspace = true }

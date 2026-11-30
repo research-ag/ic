@@ -64,7 +64,8 @@ fn default_input_response(callback_id: CallbackId, deadline: CoarseTime) -> Resp
         .originator_reply_callback(callback_id)
         .deadline(deadline)
         .refund(Cycles::new(1))
-        .build()
+        .build(),
+        caps: Vec::new(),
 }
 
 fn default_output_request() -> OutputRequest {

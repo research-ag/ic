@@ -1184,6 +1184,15 @@ pub fn execute_response(
         }
     };
 
+    // Capabilities prototype: install the capabilities carried by the reply
+    // into the c-list, so that the callback can access them via
+    // `ic0.msg_cap_count` / `ic0.msg_cap_get`.
+    let mut clean_canister = clean_canister;
+    clean_canister
+        .system_state
+        .capabilities
+        .begin_message(&response.caps, None);
+
     let original = OriginalContext {
         callback,
         call_context_id,

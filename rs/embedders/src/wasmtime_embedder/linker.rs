@@ -793,6 +793,143 @@ pub fn syscalls<
         })
         .unwrap();
 
+    // Capabilities prototype.
+    linker
+        .func_wrap("ic0", "cap_mint", {
+            move |mut caller: Caller<'_, StoreData>, badge: i64| -> Result<i32, wasmtime::Error> {
+                charge_for_cpu(&mut caller, overhead::CAP_OP)?;
+                with_system_api(&mut caller, |s| s.ic0_cap_mint(badge as u64)).map(|h| h as i32)
+            }
+        })
+        .unwrap();
+
+    linker
+        .func_wrap("ic0", "cap_drop", {
+            move |mut caller: Caller<'_, StoreData>, handle: i32| {
+                charge_for_cpu(&mut caller, overhead::CAP_OP)?;
+                with_system_api(&mut caller, |s| s.ic0_cap_drop(handle as u32))
+            }
+        })
+        .unwrap();
+
+    linker
+        .func_wrap("ic0", "cap_revoke", {
+            move |mut caller: Caller<'_, StoreData>, badge: i64| {
+                charge_for_cpu(&mut caller, overhead::CAP_OP)?;
+                with_system_api(&mut caller, |s| s.ic0_cap_revoke(badge as u64))
+            }
+        })
+        .unwrap();
+
+    linker
+        .func_wrap("ic0", "cap_valid", {
+            move |mut caller: Caller<'_, StoreData>, handle: i32| -> Result<i32, wasmtime::Error> {
+                charge_for_cpu(&mut caller, overhead::CAP_OP)?;
+                with_system_api(&mut caller, |s| s.ic0_cap_valid(handle as u32))
+            }
+        })
+        .unwrap();
+
+    linker
+        .func_wrap("ic0", "cap_target_size", {
+            move |mut caller: Caller<'_, StoreData>, handle: i32| -> Result<I, wasmtime::Error> {
+                charge_for_cpu(&mut caller, overhead::CAP_OP)?;
+                with_system_api(&mut caller, |s| s.ic0_cap_target_size(handle as u32)).and_then(|s| {
+                    I::try_from(s).map_err(|e| {
+                        wasmtime::Error::msg(format!("ic0::cap_target_size failed: {e}"))
+                    })
+                })
+            }
+        })
+        .unwrap();
+
+    linker
+        .func_wrap("ic0", "cap_target_copy", {
+            move |mut caller: Caller<'_, StoreData>, handle: i32, dst: I, offset: I, size: I| {
+                let dst: usize = dst.try_into().expect("Failed to convert I to usize");
+                let offset: usize = offset.try_into().expect("Failed to convert I to usize");
+                let size: usize = size.try_into().expect("Failed to convert I to usize");
+                charge_for_cpu_and_mem(&mut caller, overhead::CAP_TARGET_COPY, size)?;
+                with_memory_and_system_api(&mut caller, |system_api, memory| {
+                    system_api.ic0_cap_target_copy(handle as u32, dst, offset, size, memory)
+                })?;
+                Ok(())
+            }
+        })
+        .unwrap();
+
+    linker
+        .func_wrap("ic0", "msg_cap_count", {
+            move |mut caller: Caller<'_, StoreData>| -> Result<i32, wasmtime::Error> {
+                charge_for_cpu(&mut caller, overhead::CAP_OP)?;
+                with_system_api(&mut caller, |s| s.ic0_msg_cap_count()).map(|n| n as i32)
+            }
+        })
+        .unwrap();
+
+    linker
+        .func_wrap("ic0", "msg_cap_get", {
+            move |mut caller: Caller<'_, StoreData>, index: i32| -> Result<i32, wasmtime::Error> {
+                charge_for_cpu(&mut caller, overhead::CAP_OP)?;
+                with_system_api(&mut caller, |s| s.ic0_msg_cap_get(index as u32)).map(|h| h as i32)
+            }
+        })
+        .unwrap();
+
+    linker
+        .func_wrap("ic0", "msg_badge_present", {
+            move |mut caller: Caller<'_, StoreData>| -> Result<i32, wasmtime::Error> {
+                charge_for_cpu(&mut caller, overhead::CAP_OP)?;
+                with_system_api(&mut caller, |s| s.ic0_msg_badge_present())
+            }
+        })
+        .unwrap();
+
+    linker
+        .func_wrap("ic0", "msg_badge", {
+            move |mut caller: Caller<'_, StoreData>| -> Result<i64, wasmtime::Error> {
+                charge_for_cpu(&mut caller, overhead::CAP_OP)?;
+                with_system_api(&mut caller, |s| s.ic0_msg_badge()).map(|b| b as i64)
+            }
+        })
+        .unwrap();
+
+    linker
+        .func_wrap("ic0", "call_with_cap", {
+            move |mut caller: Caller<'_, StoreData>, handle: i32| {
+                charge_for_cpu(&mut caller, overhead::CAP_OP)?;
+                with_system_api(&mut caller, |s| s.ic0_call_with_cap(handle as u32))
+            }
+        })
+        .unwrap();
+
+    linker
+        .func_wrap("ic0", "call_attach_cap", {
+            move |mut caller: Caller<'_, StoreData>, handle: i32| {
+                charge_for_cpu(&mut caller, overhead::CAP_OP)?;
+                with_system_api(&mut caller, |s| s.ic0_call_attach_cap(handle as u32))
+            }
+        })
+        .unwrap();
+
+    linker
+        .func_wrap("ic0", "call_suppress_caller", {
+            move |mut caller: Caller<'_, StoreData>| {
+                charge_for_cpu(&mut caller, overhead::CAP_OP)?;
+                with_system_api(&mut caller, |s| s.ic0_call_suppress_caller())
+            }
+        })
+        .unwrap();
+
+    linker
+        .func_wrap("ic0", "msg_reply_attach_cap", {
+            move |mut caller: Caller<'_, StoreData>, handle: i32| {
+                charge_for_cpu(&mut caller, overhead::CAP_OP)?;
+                with_system_api(&mut caller, |s| s.ic0_msg_reply_attach_cap(handle as u32))
+            }
+        })
+        .unwrap();
+
     linker
         .func_wrap("ic0", "call_cycles_add", {
             move |mut caller: Caller<'_, StoreData>, amount: u64| {

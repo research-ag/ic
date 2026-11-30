@@ -46,6 +46,7 @@ use std::{
     str,
 };
 
+mod capabilities;
 pub mod cycles_balance_change;
 use cycles_balance_change::CyclesBalanceChange;
 mod request_in_prep;
@@ -1717,6 +1718,8 @@ impl SystemApiImpl {
                     call_context_balance_taken: None,
                     request_slots_used: BTreeMap::new(),
                     requests: vec![],
+                    cap_ops: vec![],
+                    reply_caps: vec![],
                     new_global_timer: None,
                     canister_log: CanisterLog::default_delta(),
                     should_bump_canister_version: false,
@@ -1738,6 +1741,8 @@ impl SystemApiImpl {
                     call_context_balance_taken: None,
                     request_slots_used: BTreeMap::new(),
                     requests: vec![],
+                    cap_ops: vec![],
+                    reply_caps: vec![],
                     new_global_timer: None,
                     canister_log: CanisterLog::default_delta(),
                     should_bump_canister_version: false,
@@ -1750,6 +1755,8 @@ impl SystemApiImpl {
                     call_context_balance_taken: None,
                     request_slots_used: system_state_modifications.request_slots_used,
                     requests: system_state_modifications.requests,
+                    cap_ops: vec![],
+                    reply_caps: vec![],
                     new_global_timer: None,
                     canister_log: CanisterLog::default_delta(),
                     should_bump_canister_version: false,
@@ -1769,6 +1776,8 @@ impl SystemApiImpl {
                         call_context_balance_taken: None,
                         request_slots_used: BTreeMap::new(),
                         requests: vec![],
+                        cap_ops: vec![],
+                        reply_caps: vec![],
                         new_global_timer: None,
                         canister_log: system_state_modifications.canister_log,
                         should_bump_canister_version: false,
@@ -1784,6 +1793,8 @@ impl SystemApiImpl {
                         .call_context_balance_taken,
                     request_slots_used: BTreeMap::new(),
                     requests: vec![],
+                    cap_ops: vec![],
+                    reply_caps: vec![],
                     new_global_timer: None,
                     canister_log: system_state_modifications.canister_log,
                     should_bump_canister_version: true,
@@ -1807,6 +1818,8 @@ impl SystemApiImpl {
                         call_context_balance_taken: None,
                         request_slots_used: BTreeMap::new(),
                         requests: vec![],
+                        cap_ops: vec![],
+                        reply_caps: vec![],
                         new_global_timer: None,
                         canister_log: system_state_modifications.canister_log,
                         should_bump_canister_version: false,
@@ -1836,6 +1849,8 @@ impl SystemApiImpl {
                         call_context_balance_taken: None,
                         request_slots_used: BTreeMap::new(),
                         requests: vec![],
+                        cap_ops: vec![],
+                        reply_caps: vec![],
                         new_global_timer: None,
                         canister_log: system_state_modifications.canister_log,
                         should_bump_canister_version: false,

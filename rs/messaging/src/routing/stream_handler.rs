@@ -1373,6 +1373,7 @@ fn generate_reject_response(
             MR_SYNTHETIC_REJECT_MESSAGE_MAX_LEN,
         )),
         deadline: request.deadline,
+        caps: Vec::new(),
     }
     .into()
 }

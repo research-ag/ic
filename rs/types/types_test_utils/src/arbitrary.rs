@@ -145,6 +145,7 @@ prop_compose! {
             metadata,
             deadline: if populate_deadline { deadline } else { NO_DEADLINE },
             effective_canister_id: None,
+            caps: None,
         }
     }
 }
@@ -197,6 +198,7 @@ prop_compose! {
             refund: Cycles::from(cycles_refund),
             response_payload,
             deadline: if populate_deadline { deadline } else { NO_DEADLINE },
+            caps: Vec::new(),
         }
     }
 }

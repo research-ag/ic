@@ -126,6 +126,30 @@ pub fn execute_call_or_task(
         | CanisterCallOrTask::Task(_) => RequestMetadata::for_new_call_tree(time),
     };
 
+    // Capabilities prototype: install the capabilities carried by the request
+    // into the callee's c-list and record the invoked badge, so that they are
+    // visible to the execution (via `ic0.msg_cap_*` / `ic0.msg_badge`).
+    let (clean_canister, suppress_caller) = {
+        let mut canister = clean_canister;
+        let caps = match &call_or_task {
+            CanisterCallOrTask::Update(CanisterCall::Request(request)) => request.caps(),
+            _ => Default::default(),
+        };
+        canister
+            .system_state
+            .capabilities
+            .begin_message(&caps.attached, caps.invoked_badge);
+        (canister, caps.suppress_caller)
+    };
+    // The caller observed by the callee: anonymous if the caller suppressed it.
+    let observed_caller = |sender: &ic_types::PrincipalId| {
+        if suppress_caller {
+            ic_types::PrincipalId::new_anonymous()
+        } else {
+            *sender
+        }
+    };
+
     let original = OriginalContext {
         call_origin: CallOrigin::from(&call_or_task),
         method,
@@ -157,7 +181,7 @@ pub fn execute_call_or_task(
             time,
             msg.method_payload().to_vec(),
             msg.cycles(),
-            *msg.sender(),
+            observed_caller(msg.sender()),
             helper.call_context_id(),
             msg.sender_info().cloned(),
         ),

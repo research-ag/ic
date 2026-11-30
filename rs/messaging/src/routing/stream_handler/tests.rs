@@ -1691,6 +1691,7 @@ fn check_stream_handler_locally_generated_reject_response_impl(
                     MR_SYNTHETIC_REJECT_MESSAGE_MAX_LEN,
                 )),
                 deadline: request.deadline,
+                caps: Vec::new(),
             };
 
             // The expected state has this reject response inducted.

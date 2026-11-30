@@ -182,7 +182,8 @@ fn request_with_payload(payload_size: usize, callback: u64, deadline: CoarseTime
         .sender_reply_callback(CallbackId::from(callback))
         .deadline(deadline)
         .payment(Cycles::new(100))
-        .build()
+        .build(),
+        caps: None,
 }
 
 fn request_with_payment(callback: u64, deadline: CoarseTime, payment: u128) -> Request {
@@ -204,7 +205,8 @@ fn response_with_payload(payload_size: usize, callback: u64, deadline: CoarseTim
         .originator_reply_callback(CallbackId::from(callback))
         .deadline(deadline)
         .refund(Cycles::new(10))
-        .build()
+        .build(),
+        caps: Vec::new(),
 }
 
 fn response_with_refund(callback: u64, deadline: CoarseTime, refund: u128) -> Response {
@@ -3568,6 +3570,7 @@ fn time_out_messages_pushes_correct_reject_responses() {
                     metadata: Default::default(),
                     deadline,
                     effective_canister_id: None,
+                    caps: None,
                 }),
                 time,
             )
@@ -3632,6 +3635,7 @@ fn time_out_messages_pushes_correct_reject_responses() {
                     MR_SYNTHETIC_REJECT_MESSAGE_MAX_LEN
                 )),
                 deadline,
+                caps: Vec::new(),
             })),
             reject_response,
         );

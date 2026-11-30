@@ -53,6 +53,7 @@ members = [
     "rs/canister_client/sender",
     "rs/canister_sandbox",
     "rs/canonical_state",
+    "rs/capabilities_demo",
     "rs/canonical_state/certification_version",
     "rs/canonical_state/tree_hash",
     "rs/canonical_state/tree_hash/test_utils",

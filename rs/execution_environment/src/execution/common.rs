@@ -131,6 +131,13 @@ pub(crate) fn action_to_request_response(
         }
     };
 
+    // Capabilities prototype: a reply carries the capabilities that the
+    // execution producing it attached via `ic0.msg_reply_attach_cap`.
+    let caps = match &response_payload {
+        Payload::Data(_) => canister.system_state.capabilities.pending_reply_caps.clone(),
+        Payload::Reject(_) => vec![],
+    };
+
     ExecutionResponse::Request(Response {
         originator,
         respondent: canister.canister_id(),
@@ -138,6 +145,7 @@ pub(crate) fn action_to_request_response(
         refund,
         response_payload,
         deadline,
+        caps,
     })
 }
 
@@ -258,6 +266,7 @@ pub(crate) fn wasm_result_to_query_response(
                 refund,
                 response_payload: Payload::from(result),
                 deadline,
+                caps: Vec::new(),
             };
             ExecutionResponse::Request(response)
         }
@@ -1148,6 +1157,7 @@ pub(crate) fn finish_call_with_error(
                 refund: request.payment,
                 response_payload: Payload::from(Err(user_error)),
                 deadline: request.deadline,
+                caps: Vec::new(),
             };
             ExecutionResponse::Request(response)
         }

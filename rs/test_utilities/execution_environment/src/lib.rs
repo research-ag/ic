@@ -2291,6 +2291,7 @@ impl ExecutionTest {
                     refund: Cycles::zero(),
                     response_payload: payload,
                     deadline: ic_types::messages::NO_DEADLINE,
+                    caps: Vec::new(),
                 }
                 .into(),
             ),

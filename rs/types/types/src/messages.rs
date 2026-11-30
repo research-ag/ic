@@ -36,8 +36,9 @@ pub use ingress_messages::{
     extract_effective_canister_id,
 };
 pub use inter_canister::{
-    CallContextId, CallbackId, MAX_REJECT_MESSAGE_LEN_BYTES, NO_DEADLINE, Payload, Refund,
-    RejectContext, Request, RequestMetadata, RequestOrResponse, Response, StreamMessage,
+    CallContextId, CallbackId, Capability, MAX_REJECT_MESSAGE_LEN_BYTES, NO_DEADLINE, Payload,
+    Refund, RejectContext, Request, RequestCaps, RequestMetadata, RequestOrResponse, Response,
+    StreamMessage,
 };
 pub use message_id::{EXPECTED_MESSAGE_ID_LENGTH, MessageId, MessageIdError};
 use phantom_newtype::Id;
@@ -800,6 +801,7 @@ mod tests {
             metadata: RequestMetadata::new(13, Time::from_nanos_since_unix_epoch(17)),
             deadline: CoarseTime::from_secs_since_unix_epoch(169),
             effective_canister_id: None,
+            caps: None,
         };
         let bytes = bincode::serialize(&request).unwrap();
         let request1 = bincode::deserialize::<Request>(&bytes);
@@ -815,6 +817,7 @@ mod tests {
             refund: Cycles::from(100_000_000_u128),
             response_payload: Payload::Data(vec![0_u8, 1_u8, 2_u8, 3_u8, 4_u8, 5_u8]),
             deadline: CoarseTime::from_secs_since_unix_epoch(169),
+            caps: Vec::new(),
         };
         let bytes = bincode::serialize(&response).unwrap();
         let response1 = bincode::deserialize::<Response>(&bytes);

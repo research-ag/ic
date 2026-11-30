@@ -159,6 +159,7 @@ fn reject_local_request() {
                     refund: msg.payment,
                     response_payload: Payload::Reject(expected_reject_context),
                     deadline: msg.deadline,
+                    caps: Vec::new(),
                 }
                 .into(),
                 &mut (i64::MAX / 2),
@@ -1036,6 +1037,7 @@ fn build_streams_engine_src_drops_cycles_response() {
             refund: Cycles::new(100),
             response_payload: Payload::Data(vec![]),
             deadline: SOME_DEADLINE,
+            caps: Vec::new(),
         });
 
         let (stream_builder, mut provided_state, metrics_registry) = new_fixture(&log);
@@ -1108,6 +1110,7 @@ fn build_streams_engine_src_strips_and_routes_guaranteed_response() {
             refund: Cycles::new(100),
             response_payload: Payload::Data(vec![]),
             deadline: NO_DEADLINE,
+            caps: Vec::new(),
         });
 
         let (stream_builder, mut provided_state, metrics_registry) = new_fixture(&log);
@@ -1367,6 +1370,7 @@ mod cooling_down {
             refund,
             response_payload: Payload::Data(vec![]),
             deadline,
+            caps: Vec::new(),
         }))
     }
 
@@ -1418,6 +1422,7 @@ mod cooling_down {
                 refund,
                 response_payload: Payload::Data(vec![]),
                 deadline,
+                caps: Vec::new(),
             })
         })
     }
@@ -2194,6 +2199,7 @@ fn build_streams_with_oversized_payloads() {
             metadata: Default::default(),
             deadline: NO_DEADLINE,
             effective_canister_id: None,
+            caps: None,
         };
         assert!(local_request.payload_size_bytes() > MAX_INTER_CANISTER_PAYLOAD_IN_BYTES);
 
@@ -2208,6 +2214,7 @@ fn build_streams_with_oversized_payloads() {
             metadata: Default::default(),
             deadline: NO_DEADLINE,
             effective_canister_id: None,
+            caps: None,
         };
         assert!(remote_request.payload_size_bytes() > MAX_INTER_CANISTER_PAYLOAD_IN_BYTES);
         let remote_request_reject = Response {
@@ -2225,6 +2232,7 @@ fn build_streams_with_oversized_payloads() {
                 ),
             )),
             deadline: NO_DEADLINE,
+            caps: Vec::new(),
         };
 
         // Oversized response: will be replaced with a reject response.
@@ -2235,6 +2243,7 @@ fn build_streams_with_oversized_payloads() {
             refund: Cycles::new(3),
             response_payload: Payload::Data(oversized_response_payload),
             deadline: NO_DEADLINE,
+            caps: Vec::new(),
         };
         assert!(data_response.payload_size_bytes() > MAX_INTER_CANISTER_PAYLOAD_IN_BYTES);
         let data_response_reject = Response {
@@ -2252,6 +2261,7 @@ fn build_streams_with_oversized_payloads() {
                 ),
             )),
             deadline: NO_DEADLINE,
+            caps: Vec::new(),
         };
 
         // Oversized reject response: will be replaced with a reject response.
@@ -2266,6 +2276,7 @@ fn build_streams_with_oversized_payloads() {
                 oversized_error_message,
             )),
             deadline: NO_DEADLINE,
+            caps: Vec::new(),
         };
         assert!(reject_response.payload_size_bytes() > MAX_INTER_CANISTER_PAYLOAD_IN_BYTES);
         let reject_response_reject = Response {
@@ -2279,6 +2290,7 @@ fn build_streams_with_oversized_payloads() {
                 "x".repeat(10 * 1024),
             )),
             deadline: NO_DEADLINE,
+            caps: Vec::new(),
         };
 
         let (stream_builder, mut provided_state, metrics_registry) = new_fixture(&log);
@@ -2721,7 +2733,8 @@ fn generate_message_for_test(
         .method_name(method_name)
         .payment(payment)
         .deadline(deadline)
-        .build()
+        .build(),
+        caps: None,
 }
 
 // Generates `CanisterStates` with the given messages in output queues.

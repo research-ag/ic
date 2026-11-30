@@ -1377,6 +1377,7 @@ impl SystemMetadata {
                         format!("Canister {canister_id} migrated during a subnet split"),
                     )),
                     deadline: request.deadline,
+                    caps: Vec::new(),
                 };
                 subnet_queues.push_output_response(response.into());
             }

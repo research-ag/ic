@@ -21,13 +21,14 @@ use ic_management_canister_types_private::{
 use ic_nns_constants::CYCLES_MINTING_CANISTER_ID;
 use ic_registry_subnet_type::SubnetType;
 use ic_replicated_state::canister_state::execution_state::WasmExecutionMode;
+use ic_replicated_state::canister_state::system_state::capabilities::{CapOp, CapabilityState};
 use ic_replicated_state::{
     CallOrigin, NetworkTopology, OutputRequest, SystemState, canister_state::DEFAULT_QUEUE_CAPACITY,
 };
 use ic_types::canister_log::CanisterLogMetrics;
 use ic_types::{
     CanisterLog, CanisterTimer, ComputeAllocation, MemoryAllocation, Time,
-    messages::{CallContextId, NO_DEADLINE, RejectContext, RequestMetadata},
+    messages::{CallContextId, Capability, NO_DEADLINE, RejectContext, RequestMetadata},
     time::CoarseTime,
 };
 use ic_types_cycles::{
@@ -135,6 +136,10 @@ pub struct SystemStateModifications {
     pub(super) new_global_timer: Option<CanisterTimer>,
     pub(super) canister_log: CanisterLog,
     pub(super) should_bump_canister_version: bool,
+    /// Capabilities prototype: c-list operations, in execution order.
+    pub(super) cap_ops: Vec<CapOp>,
+    /// Capabilities prototype: handles of capabilities to attach to the reply.
+    pub(super) reply_caps: Vec<u32>,
 }
 
 impl Default for SystemStateModifications {
@@ -150,6 +155,8 @@ impl Default for SystemStateModifications {
             new_global_timer: None,
             canister_log: CanisterLog::default_delta(),
             should_bump_canister_version: false,
+            cap_ops: vec![],
+            reply_caps: vec![],
         }
     }
 }
@@ -646,11 +653,51 @@ impl SystemStateModifications {
                 - best_effort_request_count,
         };
 
+        // Capabilities prototype: apply mints first (so that newly minted
+        // capabilities can be attached to requests and replies), then resolve
+        // the capability handles of outgoing requests and of the reply, and
+        // only then apply drops and revocations.
+        let own_canister_id = system_state.canister_id();
+        for op in self.cap_ops.iter() {
+            if let CapOp::Mint { .. } = op {
+                system_state
+                    .capabilities
+                    .apply_op(own_canister_id, op)
+                    .map_err(|err| Self::error(err))?;
+            }
+        }
+        let mut requests = self.requests;
+        for msg in requests.iter_mut() {
+            system_state
+                .resolve_output_request_caps(msg)
+                .map_err(|err| Self::error(err))?;
+        }
+        let reply_caps = self
+            .reply_caps
+            .iter()
+            .map(|handle| {
+                system_state
+                    .capabilities
+                    .get(*handle)
+                    .copied()
+                    .ok_or_else(|| Self::error(format!("invalid capability handle {handle}")))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        system_state.capabilities.pending_reply_caps = reply_caps;
+        for op in self.cap_ops.iter() {
+            if !matches!(op, CapOp::Mint { .. }) {
+                system_state
+                    .capabilities
+                    .apply_op(own_canister_id, op)
+                    .map_err(|err| Self::error(err))?;
+            }
+        }
+
         // Push outgoing messages.
         let nns_subnet_id = network_topology.nns_subnet_id;
         let subnet_ids: BTreeSet<PrincipalId> =
             network_topology.subnets().keys().map(|s| s.get()).collect();
-        for mut msg in self.requests {
+        for mut msg in requests {
             if !is_composite_query && msg.receiver == IC_00 {
                 match Self::validate_sender_canister_version(&msg, system_state.canister_version())
                 {
@@ -869,6 +916,9 @@ pub struct SandboxSafeSystemState {
     #[serde(serialize_with = "ic_utils::serde_arc::serialize_arc")]
     #[serde(deserialize_with = "ic_utils::serde_arc::deserialize_arc")]
     network_topology: Arc<NetworkTopology>,
+    /// Capabilities prototype: a snapshot of the canister's capability state,
+    /// kept up to date with the c-list operations of this execution.
+    pub(super) capabilities: CapabilityState,
 }
 
 impl SandboxSafeSystemState {
@@ -942,6 +992,7 @@ impl SandboxSafeSystemState {
             caller,
             is_wasm64_execution,
             network_topology,
+            capabilities: CapabilityState::default(),
         }
     }
 
@@ -1027,7 +1078,7 @@ impl SandboxSafeSystemState {
             (lms.next_idx(), lms.byte_capacity())
         };
 
-        Self::new_internal(
+        let mut sandbox_safe_system_state = Self::new_internal(
             system_state.canister_id(),
             CanisterStatusView::from_canister_status_type(system_state.status()),
             system_state.freeze_threshold,
@@ -1056,7 +1107,56 @@ impl SandboxSafeSystemState {
             canister_log_memory_limit,
             is_wasm64_execution,
             network_topology,
-        )
+        );
+        sandbox_safe_system_state.capabilities = system_state.capabilities.clone();
+        sandbox_safe_system_state
+    }
+
+    // ---- Capabilities prototype ----
+
+    /// Looks up a capability in the (execution-local view of the) c-list.
+    pub(super) fn cap_get(&self, handle: u32) -> Option<Capability> {
+        self.capabilities.get(handle).copied()
+    }
+
+    /// Mints a capability to this canister with the given badge.
+    pub(super) fn cap_mint(&mut self, badge: u64) -> u32 {
+        let handle = self.capabilities.next_handle;
+        let op = CapOp::Mint { handle, badge };
+        self.capabilities
+            .apply_op(self.canister_id, &op)
+            .expect("minting into the local view cannot fail");
+        self.system_state_modifications.cap_ops.push(op);
+        handle
+    }
+
+    /// Removes a capability from the c-list.
+    pub(super) fn cap_drop(&mut self, handle: u32) {
+        let op = CapOp::Drop { handle };
+        let _ = self.capabilities.apply_op(self.canister_id, &op);
+        self.system_state_modifications.cap_ops.push(op);
+    }
+
+    /// Revokes all capabilities to this canister with the given badge.
+    pub(super) fn cap_revoke(&mut self, badge: u64) {
+        let op = CapOp::Revoke { badge };
+        let _ = self.capabilities.apply_op(self.canister_id, &op);
+        self.system_state_modifications.cap_ops.push(op);
+    }
+
+    /// Handles of the capabilities that arrived with the current message.
+    pub(super) fn message_caps(&self) -> &[u32] {
+        &self.capabilities.message_caps
+    }
+
+    /// Badge through which the current request was invoked, if any.
+    pub(super) fn message_badge(&self) -> Option<u64> {
+        self.capabilities.message_badge
+    }
+
+    /// Records a capability to be attached to the reply of this execution.
+    pub(super) fn reply_attach_cap(&mut self, handle: u32) {
+        self.system_state_modifications.reply_caps.push(handle);
     }
 
     pub fn canister_id(&self) -> CanisterId {

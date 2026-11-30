@@ -123,6 +123,81 @@ pub struct Request {
     pub metadata: RequestMetadata,
     #[serde(skip_serializing_if = "is_zero", default)]
     pub deadline: u32,
+    /// Capabilities prototype. Omitted when empty, so the encoding of requests
+    /// without capabilities is unchanged.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub caps: Option<RequestCaps>,
+}
+
+/// Capabilities prototype: canonical representation of
+/// `ic_types::messages::Capability`.
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Capability {
+    #[serde(with = "serde_bytes")]
+    pub target: Bytes,
+    pub badge: u64,
+}
+
+/// Capabilities prototype: canonical representation of
+/// `ic_types::messages::RequestCaps`.
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct RequestCaps {
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub invoked_badge: Option<u64>,
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub attached: Vec<Capability>,
+    #[serde(skip_serializing_if = "std::ops::Not::not", default)]
+    pub suppress_caller: bool,
+}
+
+impl From<&ic_types::messages::Capability> for Capability {
+    fn from(cap: &ic_types::messages::Capability) -> Self {
+        Self {
+            target: cap.target.get().to_vec(),
+            badge: cap.badge,
+        }
+    }
+}
+
+impl TryFrom<Capability> for ic_types::messages::Capability {
+    type Error = ProxyDecodeError;
+
+    fn try_from(cap: Capability) -> Result<Self, Self::Error> {
+        Ok(Self {
+            target: ic_types::CanisterId::unchecked_from_principal(
+                cap.target.as_slice().try_into()?,
+            ),
+            badge: cap.badge,
+        })
+    }
+}
+
+impl From<&ic_types::messages::RequestCaps> for RequestCaps {
+    fn from(caps: &ic_types::messages::RequestCaps) -> Self {
+        Self {
+            invoked_badge: caps.invoked_badge,
+            attached: caps.attached.iter().map(Into::into).collect(),
+            suppress_caller: caps.suppress_caller,
+        }
+    }
+}
+
+impl TryFrom<RequestCaps> for ic_types::messages::RequestCaps {
+    type Error = ProxyDecodeError;
+
+    fn try_from(caps: RequestCaps) -> Result<Self, Self::Error> {
+        Ok(Self {
+            invoked_badge: caps.invoked_badge,
+            attached: caps
+                .attached
+                .into_iter()
+                .map(TryInto::try_into)
+                .collect::<Result<_, _>>()?,
+            suppress_caller: caps.suppress_caller,
+        })
+    }
 }
 
 /// Canonical representation of `ic_types::messages::Response`.
@@ -143,6 +218,9 @@ pub struct Response {
     pub cycles_refund: Option<Cycles>,
     #[serde(skip_serializing_if = "is_zero", default)]
     pub deadline: u32,
+    /// Capabilities prototype. Omitted when empty.
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub caps: Vec<Capability>,
 }
 
 /// Canonical representation of `ic_types::messages::Refund`.
@@ -469,6 +547,7 @@ impl From<(&ic_types::messages::Request, CertificationVersion)> for Request {
             cycles_payment: Some((&request.payment, certification_version).into()),
             metadata: (&request.metadata).into(),
             deadline: request.deadline.as_secs_since_unix_epoch(),
+            caps: request.caps.as_deref().map(Into::into),
         }
     }
 }
@@ -497,6 +576,12 @@ impl TryFrom<Request> for ic_types::messages::Request {
             metadata: request.metadata.into(),
             deadline: CoarseTime::from_secs_since_unix_epoch(request.deadline),
             effective_canister_id: None,
+            caps: request
+                .caps
+                .map(ic_types::messages::RequestCaps::try_from)
+                .transpose()?
+                .filter(|caps| !caps.is_empty())
+                .map(Box::new),
         })
     }
 }
@@ -513,6 +598,7 @@ impl From<(&ic_types::messages::Response, CertificationVersion)> for Response {
             response_payload: (&response.response_payload, certification_version).into(),
             cycles_refund: Some((&response.refund, certification_version).into()),
             deadline: response.deadline.as_secs_since_unix_epoch(),
+            caps: response.caps.iter().map(Into::into).collect(),
         }
     }
 }
@@ -538,6 +624,11 @@ impl TryFrom<Response> for ic_types::messages::Response {
             refund,
             response_payload: response.response_payload.try_into()?,
             deadline: CoarseTime::from_secs_since_unix_epoch(response.deadline),
+            caps: response
+                .caps
+                .into_iter()
+                .map(TryInto::try_into)
+                .collect::<Result<_, _>>()?,
         })
     }
 }

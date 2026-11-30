@@ -5486,6 +5486,7 @@ impl StateMachine {
                         refund: Cycles::zero(),
                         response_payload,
                         deadline: callback.deadline,
+                        caps: Vec::new(),
                     };
                     synthetic_responses.push(response);
                 }

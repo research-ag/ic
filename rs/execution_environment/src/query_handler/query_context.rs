@@ -821,6 +821,7 @@ impl QueryContext {
                 response_payload: payload,
                 refund: Cycles::zero(),
                 deadline: request.deadline,
+                caps: Vec::new(),
             })
         };
 
@@ -1100,6 +1101,7 @@ impl QueryContext {
                         response_payload: payload,
                         // `CallOrigin::CanisterQuery` has no deadline.
                         deadline: NO_DEADLINE,
+                        caps: Vec::new(),
                     };
                     QueryResponse::CanisterResponse(response)
                 };
@@ -1162,6 +1164,7 @@ impl QueryContext {
                     response_payload: Payload::Reject(RejectContext::from(error)),
                     // `CallOrigin::CanisterQuery` has no deadline.
                     deadline: NO_DEADLINE,
+                    caps: Vec::new(),
                 };
                 QueryResponse::CanisterResponse(response)
             }
