@@ -1,5 +1,5 @@
-pub mod capabilities;
 mod call_context_manager;
+pub mod capabilities;
 pub mod log_memory_store;
 pub mod proto;
 mod task_queue;

@@ -834,11 +834,13 @@ pub fn syscalls<
         .func_wrap("ic0", "cap_target_size", {
             move |mut caller: Caller<'_, StoreData>, handle: i32| -> Result<I, wasmtime::Error> {
                 charge_for_cpu(&mut caller, overhead::CAP_OP)?;
-                with_system_api(&mut caller, |s| s.ic0_cap_target_size(handle as u32)).and_then(|s| {
-                    I::try_from(s).map_err(|e| {
-                        wasmtime::Error::msg(format!("ic0::cap_target_size failed: {e}"))
-                    })
-                })
+                with_system_api(&mut caller, |s| s.ic0_cap_target_size(handle as u32)).and_then(
+                    |s| {
+                        I::try_from(s).map_err(|e| {
+                            wasmtime::Error::msg(format!("ic0::cap_target_size failed: {e}"))
+                        })
+                    },
+                )
             }
         })
         .unwrap();

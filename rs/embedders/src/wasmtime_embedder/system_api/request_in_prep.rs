@@ -143,7 +143,11 @@ impl RequestInPrep {
     /// Capabilities prototype: sends this call through the capability with the
     /// given handle, whose target is `target`. The callee is replaced by the
     /// capability's target.
-    pub(crate) fn set_invoke_cap(&mut self, handle: u32, target: CanisterId) -> HypervisorResult<()> {
+    pub(crate) fn set_invoke_cap(
+        &mut self,
+        handle: u32,
+        target: CanisterId,
+    ) -> HypervisorResult<()> {
         if self.cap_handles.invoke.is_some() {
             return Err(HypervisorError::ToolchainContractViolation {
                 error: "ic0.call_with_cap can be called at most once between `ic0.call_new` and `ic0.call_perform`".to_string(),

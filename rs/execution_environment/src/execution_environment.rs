@@ -2581,7 +2581,9 @@ impl ExecutionEnvironment {
                         refund: request.payment,
                         response_payload: Payload::Reject(RejectContext::new(
                             RejectCode::CanisterReject,
-                            format!("Capability with badge {badge} to canister {canister_id} has been revoked."),
+                            format!(
+                                "Capability with badge {badge} to canister {canister_id} has been revoked."
+                            ),
                         )),
                         deadline: request.deadline,
                         caps: Vec::new(),

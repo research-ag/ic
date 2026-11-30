@@ -8,7 +8,9 @@
 
 use super::{ApiType, SystemApiImpl, request_in_prep::RequestInPrep};
 use ic_base_types::InternalAddress;
-use ic_interfaces::execution_environment::{Heap, HypervisorError, HypervisorResult, valid_subslice};
+use ic_interfaces::execution_environment::{
+    Heap, HypervisorError, HypervisorResult, valid_subslice,
+};
 use ic_management_canister_types_private::IC_00;
 use ic_types::messages::Capability;
 use ic_utils::deterministic_operations::deterministic_copy_from_slice;
@@ -178,12 +180,15 @@ impl SystemApiImpl {
     /// Traps if the request was not sent through a capability.
     pub fn ic0_msg_badge(&self) -> HypervisorResult<u64> {
         match &self.api_type {
-            ApiType::Update { .. } => self
-                .sandbox_safe_system_state
-                .message_badge()
-                .ok_or_else(|| {
-                    violation("ic0.msg_badge: the request was not sent through a capability".into())
-                }),
+            ApiType::Update { .. } => {
+                self.sandbox_safe_system_state
+                    .message_badge()
+                    .ok_or_else(|| {
+                        violation(
+                            "ic0.msg_badge: the request was not sent through a capability".into(),
+                        )
+                    })
+            }
             _ => Err(self.error_for("ic0_msg_badge")),
         }
     }

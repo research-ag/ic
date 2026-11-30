@@ -223,7 +223,8 @@ pub struct CanisterStateBits {
     pub task_queue: TaskQueue,
     pub environment_variables: BTreeMap<String, String>,
     /// Capabilities prototype.
-    pub capabilities: ic_replicated_state::canister_state::system_state::capabilities::CapabilityState,
+    pub capabilities:
+        ic_replicated_state::canister_state::system_state::capabilities::CapabilityState,
 }
 
 /// This struct contains bits of the `CanisterSnapshot` that are not already

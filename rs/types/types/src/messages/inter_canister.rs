@@ -107,9 +107,7 @@ impl RequestMetadata {
 ///
 /// Canister code never sees `Capability` values directly, only handles into
 /// its own capability list (c-list), which is maintained by the replica.
-#[derive(
-    Copy, Clone, Eq, PartialEq, Ord, PartialOrd, Hash, Debug, Deserialize, Serialize,
-)]
+#[derive(Copy, Clone, Eq, PartialEq, Ord, PartialOrd, Hash, Debug, Deserialize, Serialize)]
 #[cfg_attr(test, derive(ExhaustiveSet))]
 pub struct Capability {
     pub target: CanisterId,
