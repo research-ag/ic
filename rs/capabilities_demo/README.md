@@ -61,6 +61,18 @@ target; from the same samples directory) in `MOTOKO_CAPS_WASM_DIR`.
 It stages a capability, returns (or traps) without calling, and checks that the
 next message's call carries no badge, no capabilities and the real caller.
 
+[`tests/motoko_parenthetical.rs`](tests/motoko_parenthetical.rs) tests the
+call attributes `(with capability = h; attach = [...]; anonymous = b)` with
+`Parenthetical.wasm` and `Whoami.wasm`: an `await` in the arguments does not
+consume them, `anonymous` hides the caller, and a capability that does not
+target the callee traps.
+
+[`tests/motoko_raw_caps.rs`](tests/motoko_raw_caps.rs) tests raw calls with
+capabilities (`Prim.callRawWithCaps`) with `RawCaller.wasm`, against
+`cap_canister.wat`.
+
+All Motoko `.wasm` files can live in the same `MOTOKO_CAPS_WASM_DIR`.
+
 Building `pocket-ic-server` also needs `protoc`, `libunwind-dev` and a `moc`
 on `PATH` (for the NNS lifeline canister).
 
