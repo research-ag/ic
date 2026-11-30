@@ -74,6 +74,7 @@ fn default_canister_state_bits() -> CanisterStateBits {
         heartbeats_and_global_timers_executed: 0,
         log_memory_store_persistent_next_idx: 0,
         connection_metrics: BTreeMap::new(),
+        capabilities: Default::default(),
     }
 }
 

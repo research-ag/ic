@@ -663,14 +663,14 @@ impl SystemStateModifications {
                 system_state
                     .capabilities
                     .apply_op(own_canister_id, op)
-                    .map_err(|err| Self::error(err))?;
+                    .map_err(Self::error)?;
             }
         }
         let mut requests = self.requests;
         for msg in requests.iter_mut() {
             system_state
                 .resolve_output_request_caps(msg)
-                .map_err(|err| Self::error(err))?;
+                .map_err(Self::error)?;
         }
         let reply_caps = self
             .reply_caps
@@ -689,7 +689,7 @@ impl SystemStateModifications {
                 system_state
                     .capabilities
                     .apply_op(own_canister_id, op)
-                    .map_err(|err| Self::error(err))?;
+                    .map_err(Self::error)?;
             }
         }
 
