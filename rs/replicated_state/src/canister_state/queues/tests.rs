@@ -182,8 +182,7 @@ fn request_with_payload(payload_size: usize, callback: u64, deadline: CoarseTime
         .sender_reply_callback(CallbackId::from(callback))
         .deadline(deadline)
         .payment(Cycles::new(100))
-        .build(),
-        caps: None,
+        .build()
 }
 
 fn request_with_payment(callback: u64, deadline: CoarseTime, payment: u128) -> Request {
@@ -205,8 +204,7 @@ fn response_with_payload(payload_size: usize, callback: u64, deadline: CoarseTim
         .originator_reply_callback(CallbackId::from(callback))
         .deadline(deadline)
         .refund(Cycles::new(10))
-        .build(),
-        caps: Vec::new(),
+        .build()
 }
 
 fn response_with_refund(callback: u64, deadline: CoarseTime, refund: u128) -> Response {
