@@ -46,6 +46,12 @@ that branch's `moc --experimental-capabilities X.mo -o X.wasm` and point
 `MOTOKO_CAPS_WASM_DIR` at the directory holding the three `.wasm` files.
 Without it the test is skipped.
 
+[`tests/motoko_stale_stage.rs`](tests/motoko_stale_stage.rs) is a regression
+test for stale call staging. It needs `StaleStage.wasm` (from the same samples
+directory) in `MOTOKO_CAPS_WASM_DIR` and uses `cap_canister.wat` as the target.
+It stages a capability, returns (or traps) without calling, and checks that the
+next message's call carries no badge, no capabilities and the real caller.
+
 Building `pocket-ic-server` also needs `protoc`, `libunwind-dev` and a `moc`
 on `PATH` (for the NNS lifeline canister).
 
