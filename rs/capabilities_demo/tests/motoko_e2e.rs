@@ -91,7 +91,7 @@ fn run_scenario(pic: &PocketIc, bucket: Principal, transcoder: Principal, alice:
             transcoder,
             user(),
             "transcode",
-            Encode!(&"holiday.mov").unwrap(),
+            Encode!(&"holiday.mov", &"holiday.mp4").unwrap(),
         )
         .unwrap_err();
     assert!(
@@ -106,8 +106,11 @@ fn run_scenario(pic: &PocketIc, bucket: Principal, transcoder: Principal, alice:
         .unwrap();
     let out = Decode!(&r, Option<Vec<u8>>).unwrap();
     let out = out.expect("transcoded file not found in Alice's folder");
-    assert_eq!(String::from_utf8(out).unwrap(), "transcoded(15 bytes)");
-    println!("runJob result: transcoded(15 bytes)");
+    assert_eq!(
+        String::from_utf8(out).unwrap(),
+        "transcoded(raw video bytes)"
+    );
+    println!("runJob result: transcoded(raw video bytes)");
 
     // The transcoder kept its copy of the output lease, but Alice revoked the
     // lease after the job: writing through it is rejected by the replica.

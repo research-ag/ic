@@ -71,6 +71,13 @@ target the callee traps.
 capabilities (`Prim.callRawWithCaps`) with `RawCaller.wasm`, against
 `cap_canister.wat`.
 
+[`tests/motoko_confused_deputy.rs`](tests/motoko_confused_deputy.rs) runs the
+confused-deputy demo: the transcoding service once with ACLs (`AclBucket.wasm`,
+`AclTranscoder.wasm`) and once with capabilities (`Bucket.wasm`,
+`Transcoder.wasm`, `Alice.wasm`), and the attacker `Mallory.wasm` against both.
+Stealing Alice's file through the transcoder and overwriting the transcoder's
+invoice log succeed with ACLs and fail with capabilities.
+
 All Motoko `.wasm` files can live in the same `MOTOKO_CAPS_WASM_DIR`.
 
 Building `pocket-ic-server` also needs `protoc`, `libunwind-dev` and a `moc`
