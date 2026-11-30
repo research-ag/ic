@@ -2733,8 +2733,7 @@ fn generate_message_for_test(
         .method_name(method_name)
         .payment(payment)
         .deadline(deadline)
-        .build(),
-        caps: None,
+        .build()
 }
 
 // Generates `CanisterStates` with the given messages in output queues.

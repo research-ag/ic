@@ -387,8 +387,7 @@ fn canonical_encoding_subnet_metrics() {
 ///             call_tree_start_time: Time::as_nanos_since_unix_epoch(101),
 ///         }),
 ///         deadline: NO_DEADLINE,
-///,
-caps: None,     }
+///     }
 /// )
 /// ```
 ///
@@ -464,8 +463,7 @@ fn canonical_encoding_minimal_request() {
 ///             call_tree_start_time: Time::as_nanos_since_unix_epoch(101),
 ///         }),
 ///         deadline: CoarseTime(8),
-///,
-caps: None,     }
+///     }
 /// )
 /// ```
 ///
@@ -546,8 +544,7 @@ fn canonical_encoding_request() {
 ///         method_payload: vec![6],
 ///         metadata: Default::default(),
 ///         deadline: NO_DEADLINE,
-///,
-caps: None,     }
+///     }
 /// )
 /// ```
 ///
@@ -620,8 +617,7 @@ fn canonical_encoding_request_with_u128_cycles() {
 ///         refund: Cycles::new(2),
 ///         response_payload: Payload::Data(vec![1]),
 ///         deadline: NO_DEADLINE,
-///,
-caps: Vec::new(),     }
+///     }
 /// )
 /// ```
 ///
@@ -688,8 +684,7 @@ fn canonical_encoding_response_no_deadline() {
 ///         refund: Cycles::new(2),
 ///         response_payload: Payload::Data(vec![1]),
 ///         deadline: CoarseTime(6),
-///,
-caps: Vec::new(),     }
+///     }
 /// )
 /// ```
 ///
@@ -753,8 +748,7 @@ fn canonical_encoding_response() {
 ///         refund: Funds::new(Cycles::new(123456789012345678901234567890)),
 ///         response_payload: Payload::Data(vec![1]),
 ///         deadline: NO_DEADLINE,
-///,
-caps: Vec::new(),     }
+///     }
 /// )
 /// ```
 ///
@@ -820,8 +814,7 @@ fn canonical_encoding_response_with_u128_cycles() {
 ///             message: "Oops".into(),
 ///         }),
 ///         deadline: NO_DEADLINE,
-///,
-caps: Vec::new(),     }
+///     }
 /// )
 /// ```
 ///
@@ -1052,7 +1045,7 @@ fn invalid_request_extra_field() {
         assert_matches!(
             res,
             Err(ProxyDecodeError::CborDecodeError(err))
-                if err.to_string().contains("expected field index 0 <= i < 9")
+                if err.to_string().contains("expected field index 0 <= i < 10")
         );
     }
 }
@@ -1154,7 +1147,7 @@ fn invalid_response_extra_field() {
         assert_matches!(
             res,
             Err(ProxyDecodeError::CborDecodeError(err))
-                if err.to_string().contains("expected field index 0 <= i < 7")
+                if err.to_string().contains("expected field index 0 <= i < 8")
         );
     }
 }
