@@ -9,7 +9,9 @@
 //! (branch `caps-prototype`), compiled with
 //! `moc --experimental-capabilities StaleStage.mo -o StaleStage.wasm` into the
 //! directory given by `MOTOKO_CAPS_WASM_DIR` (skipped if unset). The target is
-//! the hand-written `cap_canister.wat`.
+//! `Whoami.mo` from the same directory (compiled the same way): typed calls
+//! are needed, because `Prim.call_raw` is itself an `async` function (a
+//! self-call) and would consume the stage itself.
 
 use candid::{Decode, Encode, Principal};
 use pocket_ic::{PocketIc, PocketIcBuilder};
@@ -21,14 +23,16 @@ fn user() -> Principal {
     Principal::from_slice(&[0xAB; 29])
 }
 
-fn install(pic: &PocketIc, wasm: Vec<u8>, arg: Vec<u8>) -> Principal {
+fn install(pic: &PocketIc, dir: &PathBuf, name: &str) -> Principal {
+    let path = dir.join(format!("{name}.wasm"));
+    let wasm = std::fs::read(&path).unwrap_or_else(|e| panic!("cannot read {path:?}: {e}"));
     let id = pic.create_canister();
     pic.add_cycles(id, 10_000_000_000_000);
-    pic.install_canister(id, wasm, arg, None);
+    pic.install_canister(id, wasm, Encode!().unwrap(), None);
     id
 }
 
-/// Decoded raw reply of `cap_canister.wat`'s `whoami`.
+/// Decoded reply of `StaleStage.mo`'s methods (a tuple relayed from `Whoami.mo`'s `whoami`).
 #[derive(Debug, PartialEq)]
 struct WhoAmI {
     badge: Option<u64>,
@@ -37,12 +41,11 @@ struct WhoAmI {
 }
 
 fn decode_whoami(bytes: &[u8]) -> WhoAmI {
-    let badge = (bytes[0] == 1).then(|| u64::from_le_bytes(bytes[1..9].try_into().unwrap()));
-    let n = bytes[9] as usize;
+    let (badge, caps, caller) = Decode!(bytes, (Option<u64>, candid::Nat, Principal)).unwrap();
     WhoAmI {
         badge,
-        caps: n,
-        caller: Principal::from_slice(&bytes[10 + 4 * n..]),
+        caps: caps.0.try_into().unwrap(),
+        caller,
     }
 }
 
@@ -50,7 +53,7 @@ fn call_blob(pic: &PocketIc, canister: Principal, method: &str, target: Principa
     let r = pic
         .update_call(canister, user(), method, Encode!(&target).unwrap())
         .unwrap_or_else(|e| panic!("{method}: {e:?}"));
-    decode_whoami(&Decode!(&r, Vec<u8>).unwrap())
+    decode_whoami(&r)
 }
 
 fn call_unit(pic: &PocketIc, canister: Principal, method: &str) -> Result<(), String> {
@@ -67,12 +70,8 @@ fn stale_staging_does_not_leak_into_later_messages() {
     };
     let pic = PocketIcBuilder::new().with_application_subnet().build();
 
-    let target_wasm =
-        wat::parse_file(concat!(env!("CARGO_MANIFEST_DIR"), "/cap_canister.wat")).unwrap();
-    let target = install(&pic, target_wasm, vec![]);
-    let path = dir.join("StaleStage.wasm");
-    let wasm = std::fs::read(&path).unwrap_or_else(|e| panic!("cannot read {path:?}: {e}"));
-    let stale = install(&pic, wasm, Encode!().unwrap());
+    let target = install(&pic, &dir, "Whoami");
+    let stale = install(&pic, &dir, "StaleStage");
 
     let plain = WhoAmI {
         badge: None,
@@ -87,6 +86,7 @@ fn stale_staging_does_not_leak_into_later_messages() {
     // Control: staging right before a call applies to that call.
     let w = call_blob(&pic, stale, "stagedWhoami", target);
     assert_eq!(w.badge, Some(7), "control: staged invoke must apply");
+    assert_eq!(w.caps, 1, "control: staged attach must apply");
     assert_eq!(w.caller, stale);
 
     // Stage (invoke + attach + suppress caller), return without calling...

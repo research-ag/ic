@@ -47,8 +47,8 @@ that branch's `moc --experimental-capabilities X.mo -o X.wasm` and point
 Without it the test is skipped.
 
 [`tests/motoko_stale_stage.rs`](tests/motoko_stale_stage.rs) is a regression
-test for stale call staging. It needs `StaleStage.wasm` (from the same samples
-directory) in `MOTOKO_CAPS_WASM_DIR` and uses `cap_canister.wat` as the target.
+test for stale call staging. It needs `StaleStage.wasm` and `Whoami.wasm` (the
+target; from the same samples directory) in `MOTOKO_CAPS_WASM_DIR`.
 It stages a capability, returns (or traps) without calling, and checks that the
 next message's call carries no badge, no capabilities and the real caller.
 
