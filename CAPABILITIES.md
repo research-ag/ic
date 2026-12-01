@@ -79,6 +79,8 @@ A capability is the pair `(target, badge)`: `target` is a canister ID, and `badg
 
 Capabilities are an addition, not a replacement. `msg_caller` still works, so a canister can combine both: an ACL for who may obtain a capability, and capabilities for what each request may do.
 
+**Why not Wasm's `externref`?** An `externref` is unforgeable, but it cannot be stored in linear memory and does not survive beyond one execution, so it cannot persist across messages, checkpoints or upgrades. Motoko and Rust keep their data in linear memory and would fall back to table indices, which are integer handles again. Integer handles into a kernel-held table are the standard design: Unix file descriptors, seL4 capability pointers, and the Wasm component model's resource handles. They already grant nothing a canister does not hold.
+
 The transcoder scenario in four steps:
 
 1. Alice calls `Bucket.open()`; the bucket mints a root capability for a new folder and attaches it to the reply.
