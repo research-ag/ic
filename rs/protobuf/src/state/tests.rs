@@ -27,6 +27,7 @@ fn huge_proto_encoding_roundtrip() {
             metadata: None,
             deadline_seconds: 0,
             effective_canister_id: None,
+            caps: None,
         })),
     };
     let entry = message_pool::Entry {

@@ -806,6 +806,7 @@ fn system_metadata_online_split() {
             format!("Canister {CANISTER_2} migrated during a subnet split"),
         )),
         deadline: CoarseTime::from_secs_since_unix_epoch(0),
+        caps: Vec::new(),
     }));
     assert_eq!(expected, metadata_a);
 
@@ -2577,6 +2578,7 @@ fn stream_roundtrip_encoding() {
             metadata: RequestMetadata::new(17, Time::from_nanos_since_unix_epoch(123)),
             deadline: CoarseTime::from_secs_since_unix_epoch(456),
             effective_canister_id: None,
+            caps: None,
         }
         .into(),
     );
@@ -2590,6 +2592,7 @@ fn stream_roundtrip_encoding() {
             refund: Cycles::from(234_567_u128),
             response_payload: Payload::Data([13_u8, 44_u8, 1_u8].into()),
             deadline: CoarseTime::from_secs_since_unix_epoch(7428),
+            caps: Vec::new(),
         }
         .into(),
     );

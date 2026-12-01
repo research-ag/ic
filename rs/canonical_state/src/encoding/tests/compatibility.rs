@@ -436,6 +436,7 @@ fn canonical_encoding_minimal_request() {
             metadata: RequestMetadata::new(13, Time::from_nanos_since_unix_epoch(101)),
             deadline: NO_DEADLINE,
             effective_canister_id: None,
+            caps: None,
         }
         .into();
 
@@ -519,6 +520,7 @@ fn canonical_encoding_request() {
             metadata: RequestMetadata::new(13, Time::from_nanos_since_unix_epoch(101)),
             deadline: CoarseTime::from_secs_since_unix_epoch(8),
             effective_canister_id: None,
+            caps: None,
         }
         .into();
 
@@ -593,6 +595,7 @@ fn canonical_encoding_request_with_u128_cycles() {
             metadata: Default::default(),
             deadline: NO_DEADLINE,
             effective_canister_id: None,
+            caps: None,
         }
         .into();
 
@@ -659,6 +662,7 @@ fn canonical_encoding_response_no_deadline() {
             refund: Cycles::new(2),
             response_payload: Payload::Data(vec![1]),
             deadline: NO_DEADLINE,
+            caps: Vec::new(),
         }
         .into();
 
@@ -721,6 +725,7 @@ fn canonical_encoding_response() {
             refund: Cycles::new(2),
             response_payload: Payload::Data(vec![1]),
             deadline: CoarseTime::from_secs_since_unix_epoch(6),
+            caps: Vec::new(),
         }
         .into();
 
@@ -784,6 +789,7 @@ fn canonical_encoding_response_with_u128_cycles() {
             refund: Cycles::new(123456789012345678901234567890),
             response_payload: Payload::Data(vec![1]),
             deadline: NO_DEADLINE,
+            caps: Vec::new(),
         }
         .into();
 
@@ -857,6 +863,7 @@ fn canonical_encoding_reject_response() {
             refund: Cycles::new(3),
             response_payload: Payload::Reject(reject_context()),
             deadline: NO_DEADLINE,
+            caps: Vec::new(),
         }
         .into();
 
@@ -1038,7 +1045,7 @@ fn invalid_request_extra_field() {
         assert_matches!(
             res,
             Err(ProxyDecodeError::CborDecodeError(err))
-                if err.to_string().contains("expected field index 0 <= i < 9")
+                if err.to_string().contains("expected field index 0 <= i < 10")
         );
     }
 }
@@ -1140,7 +1147,7 @@ fn invalid_response_extra_field() {
         assert_matches!(
             res,
             Err(ProxyDecodeError::CborDecodeError(err))
-                if err.to_string().contains("expected field index 0 <= i < 7")
+                if err.to_string().contains("expected field index 0 <= i < 8")
         );
     }
 }
@@ -1509,6 +1516,7 @@ fn request(_certification_version: CertificationVersion) -> Request {
         metadata: request_metadata(),
         deadline: CoarseTime::from_secs_since_unix_epoch(8),
         effective_canister_id: None,
+        caps: None,
     }
 }
 
@@ -1520,6 +1528,7 @@ fn response(_certification_version: CertificationVersion) -> Response {
         refund: cycles(),
         response_payload: data_payload(),
         deadline: CoarseTime::from_secs_since_unix_epoch(8),
+        caps: Vec::new(),
     }
 }
 

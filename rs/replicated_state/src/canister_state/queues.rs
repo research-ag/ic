@@ -1154,6 +1154,7 @@ impl CanisterQueues {
             refund: request.payment,
             response_payload: Payload::Reject(reject_context),
             deadline: request.deadline,
+            caps: Vec::new(),
         }));
         self.push_input(response, InputQueueType::LocalSubnet)
             .map(|dropped_response| {
@@ -1806,6 +1807,7 @@ fn generate_timeout_response(request: &Request) -> Response {
             MR_SYNTHETIC_REJECT_MESSAGE_MAX_LEN,
         )),
         deadline: request.deadline,
+        caps: Vec::new(),
     }
 }
 

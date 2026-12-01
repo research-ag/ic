@@ -1499,6 +1499,7 @@ fn serialize_canister_protos_to_checkpoint_readwrite(
                 .environment_variables
                 .clone()
                 .into(),
+            capabilities: canister_state.system_state.capabilities.clone(),
             instructions_executed: canister_state
                 .system_state
                 .canister_metrics()

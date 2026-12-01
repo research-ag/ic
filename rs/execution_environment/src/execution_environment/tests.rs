@@ -2541,6 +2541,7 @@ fn setup_initial_dkg_sender_not_on_nns() {
                     )
                 )),
                 deadline: NO_DEADLINE,
+                caps: Vec::new(),
             }
             .into()
         );

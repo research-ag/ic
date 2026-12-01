@@ -49,6 +49,7 @@ pub fn request(_certification_version: CertificationVersion) -> StreamMessage {
         metadata,
         deadline,
         effective_canister_id: None,
+        caps: None,
     }
     .into()
 }
@@ -62,6 +63,7 @@ pub fn response(_certification_version: CertificationVersion) -> StreamMessage {
         refund: Cycles::new(3),
         response_payload: Payload::Data(vec![1]),
         deadline,
+        caps: Vec::new(),
     }
     .into()
 }
@@ -75,6 +77,7 @@ pub fn reject_response(_certification_version: CertificationVersion) -> StreamMe
         refund: Cycles::new(3),
         response_payload: Payload::Reject(RejectContext::new(RejectCode::SysFatal, "Oops")),
         deadline,
+        caps: Vec::new(),
     }
     .into()
 }

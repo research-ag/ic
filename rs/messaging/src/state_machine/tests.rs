@@ -436,6 +436,7 @@ fn state_machine_handles_messages_to_deleted_subnet() {
             refund: stream_cycles,
             response_payload: Payload::Data(vec![]),
             deadline,
+            caps: Vec::new(),
         })));
         stream.push(StreamMessage::Response(Arc::new(Response {
             originator: remote_canister_id,
@@ -444,6 +445,7 @@ fn state_machine_handles_messages_to_deleted_subnet() {
             refund: stream_cycles,
             response_payload: Payload::Data(vec![]),
             deadline: NO_DEADLINE,
+            caps: Vec::new(),
         })));
         // Subnet responses: remote_subnet_as_canister_id → local_canister.
         stream.push(StreamMessage::Response(Arc::new(Response {
@@ -453,6 +455,7 @@ fn state_machine_handles_messages_to_deleted_subnet() {
             refund: stream_cycles,
             response_payload: Payload::Data(vec![]),
             deadline,
+            caps: Vec::new(),
         })));
         stream.push(StreamMessage::Response(Arc::new(Response {
             originator: remote_subnet_as_canister_id,
@@ -461,6 +464,7 @@ fn state_machine_handles_messages_to_deleted_subnet() {
             refund: stream_cycles,
             response_payload: Payload::Data(vec![]),
             deadline: NO_DEADLINE,
+            caps: Vec::new(),
         })));
     });
     assert_eq!(
@@ -548,6 +552,7 @@ fn state_machine_handles_messages_to_deleted_subnet() {
         refund: resp_refund,
         response_payload: Payload::Data(vec![]),
         deadline,
+        caps: Vec::new(),
     }));
     // Use CallbackId::from(1) to get a distinct reservation from the bounded-wait one above.
     canister_state
@@ -572,6 +577,7 @@ fn state_machine_handles_messages_to_deleted_subnet() {
         refund: resp_refund,
         response_payload: Payload::Data(vec![]),
         deadline: NO_DEADLINE,
+        caps: Vec::new(),
     }));
     // Subnet responses: remote_subnet_as_canister_id → local_canister.
     initial_state
@@ -593,6 +599,7 @@ fn state_machine_handles_messages_to_deleted_subnet() {
         refund: resp_refund,
         response_payload: Payload::Data(vec![]),
         deadline,
+        caps: Vec::new(),
     }));
     // Use CallbackId::from(1) to get a distinct reservation from the bounded-wait one above.
     initial_state
@@ -615,6 +622,7 @@ fn state_machine_handles_messages_to_deleted_subnet() {
         refund: resp_refund,
         response_payload: Payload::Data(vec![]),
         deadline: NO_DEADLINE,
+        caps: Vec::new(),
     }));
 
     initial_state.put_canister_state(canister_state);

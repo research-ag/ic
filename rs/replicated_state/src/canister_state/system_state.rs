@@ -1,4 +1,5 @@
 mod call_context_manager;
+pub mod capabilities;
 pub mod log_memory_store;
 pub mod proto;
 mod task_queue;
@@ -7,6 +8,7 @@ pub mod wasm_chunk_store;
 pub use self::task_queue::{TaskQueue, is_low_wasm_memory_hook_condition_satisfied};
 
 use self::{
+    capabilities::{CapabilityState, OutputRequestCaps},
     log_memory_store::LogMemoryStore,
     wasm_chunk_store::{WasmChunkStore, WasmChunkStoreMetadata},
 };
@@ -102,6 +104,13 @@ pub struct OutputRequest {
     pub on_reply: WasmClosure,
     pub on_reject: WasmClosure,
     pub on_cleanup: Option<WasmClosure>,
+
+    /// Capabilities prototype: capability handles used by this request (as
+    /// reported by the execution).
+    pub cap_handles: Option<Box<OutputRequestCaps>>,
+    /// Capabilities prototype: the capabilities resolved by the replica from
+    /// `cap_handles` (see `SystemState::resolve_output_request_caps`).
+    pub resolved_caps: Option<Box<ic_types::messages::RequestCaps>>,
 }
 
 impl OutputRequest {
@@ -131,6 +140,10 @@ impl OutputRequest {
     pub fn count_bytes(&self) -> usize {
         let count_bytes = std::mem::size_of::<RequestOrResponse>()
             + std::mem::size_of::<Request>()
+            + self.cap_handles.as_ref().map_or(0, |caps| {
+                std::mem::size_of::<ic_types::messages::RequestCaps>()
+                    + caps.attach.len() * std::mem::size_of::<ic_types::messages::Capability>()
+            })
             + self.payload_size_bytes().get() as usize;
         debug_assert_eq!(
             count_bytes,
@@ -180,6 +193,24 @@ impl OutputRequest {
     /// Consumes `self`, producing the `Request` with the given (already registered)
     /// `sender_reply_callback`.
     pub fn into_request(self, sender_reply_callback: CallbackId) -> Request {
+        // Capabilities prototype: use the resolved capabilities if available;
+        // otherwise (e.g. for size estimates) placeholders of the same shape.
+        let caps = match (self.resolved_caps, &self.cap_handles) {
+            (Some(resolved), _) => Some(resolved),
+            (None, Some(handles)) => Some(Box::new(ic_types::messages::RequestCaps {
+                invoked_badge: handles.invoke.map(|_| 0),
+                attached: handles
+                    .attach
+                    .iter()
+                    .map(|_| ic_types::messages::Capability {
+                        target: self.receiver,
+                        badge: 0,
+                    })
+                    .collect(),
+                suppress_caller: handles.suppress_caller,
+            })),
+            (None, None) => None,
+        };
         Request {
             receiver: self.receiver,
             sender: self.sender,
@@ -190,6 +221,7 @@ impl OutputRequest {
             metadata: self.metadata,
             deadline: self.deadline,
             effective_canister_id: None,
+            caps,
         }
     }
 }
@@ -774,6 +806,10 @@ pub struct SystemState {
 
     /// Environment variables.
     pub environment_variables: EnvironmentVariables,
+
+    /// Capabilities prototype: the canister's c-list, revoked badges and
+    /// transient per-message capability context.
+    pub capabilities: CapabilityState,
 }
 
 /// A wrapper around the different canister statuses.
@@ -950,6 +986,7 @@ impl SystemState {
             log_memory_store: LogMemoryStore::new(),
             wasm_memory_limit: None,
             next_snapshot_id: 0,
+            capabilities: CapabilityState::default(),
         }
     }
 
@@ -987,6 +1024,7 @@ impl SystemState {
         wasm_memory_limit: Option<NumBytes>,
         next_snapshot_id: u64,
         environment_variables: BTreeMap<String, String>,
+        capabilities: CapabilityState,
         metrics: &dyn CheckpointLoadingMetrics,
     ) -> Self {
         let system_state = Self {
@@ -1026,6 +1064,7 @@ impl SystemState {
             wasm_memory_limit,
             next_snapshot_id,
             environment_variables: EnvironmentVariables::new(environment_variables),
+            capabilities,
         };
         system_state.check_invariants().unwrap_or_else(|msg| {
             metrics.observe_broken_soft_invariant(msg);
@@ -1331,6 +1370,47 @@ impl SystemState {
     /// Returns the assigned `CallbackId` on success. Returns an error if the
     /// canister is `Stopped` (callback cannot be registered); or if the output or
     /// matching input queue is full.
+    /// Capabilities prototype: resolves the capability handles of `request`
+    /// against this canister's c-list (into `request.resolved_caps`).
+    ///
+    /// Fails if a handle does not exist, or if the request is sent through a
+    /// capability whose target is not the request's receiver.
+    pub fn resolve_output_request_caps(&self, request: &mut OutputRequest) -> Result<(), String> {
+        let Some(handles) = request.cap_handles.as_deref() else {
+            return Ok(());
+        };
+        let lookup = |handle: u32| {
+            self.capabilities
+                .get(handle)
+                .copied()
+                .ok_or_else(|| format!("invalid capability handle {handle}"))
+        };
+        let invoked_badge = match handles.invoke {
+            Some(handle) => {
+                let cap = lookup(handle)?;
+                if cap.target != request.receiver {
+                    return Err(format!(
+                        "capability {handle} targets {}, but request is addressed to {}",
+                        cap.target, request.receiver
+                    ));
+                }
+                Some(cap.badge)
+            }
+            None => None,
+        };
+        let attached = handles
+            .attach
+            .iter()
+            .map(|handle| lookup(*handle))
+            .collect::<Result<Vec<_>, _>>()?;
+        request.resolved_caps = Some(Box::new(ic_types::messages::RequestCaps {
+            invoked_badge,
+            attached,
+            suppress_caller: handles.suppress_caller,
+        }));
+        Ok(())
+    }
+
     pub fn push_output_request(
         &mut self,
         request: OutputRequest,
@@ -1467,6 +1547,7 @@ impl SystemState {
                     MR_SYNTHETIC_REJECT_MESSAGE_MAX_LEN,
                 )),
                 deadline,
+                caps: Vec::new(),
             }
             .into(),
             callback: call_context_manager_mut(&mut self.status)
@@ -2999,6 +3080,7 @@ pub mod testing {
             wasm_memory_limit: Default::default(),
             next_snapshot_id: Default::default(),
             environment_variables: Default::default(),
+            capabilities: Default::default(),
         };
     }
 
@@ -3031,6 +3113,8 @@ pub mod testing {
                     on_reply: ic_types::methods::WasmClosure::new(0, 0),
                     on_reject: ic_types::methods::WasmClosure::new(0, 0),
                     on_cleanup: None,
+                    cap_handles: None,
+                    resolved_caps: None,
                 },
             }
         }

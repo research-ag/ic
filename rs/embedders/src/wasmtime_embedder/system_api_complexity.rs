@@ -17,6 +17,9 @@
 ///
 pub mod overhead {
     use ic_types::NumInstructions;
+    // Capabilities prototype.
+    pub const CAP_OP: NumInstructions = NumInstructions::new(500);
+    pub const CAP_TARGET_COPY: NumInstructions = NumInstructions::new(500);
     pub const ACCEPT_MESSAGE: NumInstructions = NumInstructions::new(500);
     pub const CALL_CYCLES_ADD: NumInstructions = NumInstructions::new(500);
     pub const CALL_CYCLES_ADD128: NumInstructions = NumInstructions::new(500);

@@ -79,6 +79,24 @@ message Request {
   // Cached effective canister ID of a request addressed to the management
   // canister. Absent if not cached.
   types.v1.CanisterId effective_canister_id = 10;
+  // Capabilities prototype: invoked badge, attached capabilities, caller suppression.
+  RequestCaps caps = 11;
+}
+
+// Capabilities prototype: an unforgeable reference to `target`, tagged with
+// a badge chosen by `target` when minting it.
+message Capability {
+  types.v1.CanisterId target = 1;
+  uint64 badge = 2;
+}
+
+message RequestCaps {
+  // Badge of the capability through which the request was sent (if any).
+  optional uint64 invoked_badge = 1;
+  // Capabilities transferred to the receiver.
+  repeated Capability attached = 2;
+  // If set, the callee observes the anonymous principal as caller.
+  bool suppress_caller = 3;
 }
 
 message RejectContext {
@@ -102,6 +120,8 @@ message Response {
   Cycles cycles_refund = 7;
   // If non-zero, this is a best-effort call.
   uint32 deadline_seconds = 8;
+  // Capabilities prototype: capabilities transferred to the originator.
+  repeated Capability caps = 9;
 }
 
 message RequestOrResponse {

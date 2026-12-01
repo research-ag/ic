@@ -896,6 +896,147 @@ fn get_valid_system_apis_common(
                 },
             )],
         ),
+        // Capabilities prototype.
+        (
+            "cap_mint",
+            vec![(
+                API_VERSION_IC0,
+                FunctionSignature {
+                    param_types: vec![DataType::I64],
+                    return_type: vec![DataType::I32],
+                },
+            )],
+        ),
+        (
+            "cap_drop",
+            vec![(
+                API_VERSION_IC0,
+                FunctionSignature {
+                    param_types: vec![DataType::I32],
+                    return_type: vec![],
+                },
+            )],
+        ),
+        (
+            "cap_revoke",
+            vec![(
+                API_VERSION_IC0,
+                FunctionSignature {
+                    param_types: vec![DataType::I64],
+                    return_type: vec![],
+                },
+            )],
+        ),
+        (
+            "cap_valid",
+            vec![(
+                API_VERSION_IC0,
+                FunctionSignature {
+                    param_types: vec![DataType::I32],
+                    return_type: vec![DataType::I32],
+                },
+            )],
+        ),
+        (
+            "cap_target_size",
+            vec![(
+                API_VERSION_IC0,
+                FunctionSignature {
+                    param_types: vec![DataType::I32],
+                    return_type: vec![I],
+                },
+            )],
+        ),
+        (
+            "cap_target_copy",
+            vec![(
+                API_VERSION_IC0,
+                FunctionSignature {
+                    param_types: vec![DataType::I32, I, I, I],
+                    return_type: vec![],
+                },
+            )],
+        ),
+        (
+            "msg_cap_count",
+            vec![(
+                API_VERSION_IC0,
+                FunctionSignature {
+                    param_types: vec![],
+                    return_type: vec![DataType::I32],
+                },
+            )],
+        ),
+        (
+            "msg_cap_get",
+            vec![(
+                API_VERSION_IC0,
+                FunctionSignature {
+                    param_types: vec![DataType::I32],
+                    return_type: vec![DataType::I32],
+                },
+            )],
+        ),
+        (
+            "msg_badge_present",
+            vec![(
+                API_VERSION_IC0,
+                FunctionSignature {
+                    param_types: vec![],
+                    return_type: vec![DataType::I32],
+                },
+            )],
+        ),
+        (
+            "msg_badge",
+            vec![(
+                API_VERSION_IC0,
+                FunctionSignature {
+                    param_types: vec![],
+                    return_type: vec![DataType::I64],
+                },
+            )],
+        ),
+        (
+            "call_with_cap",
+            vec![(
+                API_VERSION_IC0,
+                FunctionSignature {
+                    param_types: vec![DataType::I32],
+                    return_type: vec![],
+                },
+            )],
+        ),
+        (
+            "call_attach_cap",
+            vec![(
+                API_VERSION_IC0,
+                FunctionSignature {
+                    param_types: vec![DataType::I32],
+                    return_type: vec![],
+                },
+            )],
+        ),
+        (
+            "call_suppress_caller",
+            vec![(
+                API_VERSION_IC0,
+                FunctionSignature {
+                    param_types: vec![],
+                    return_type: vec![],
+                },
+            )],
+        ),
+        (
+            "msg_reply_attach_cap",
+            vec![(
+                API_VERSION_IC0,
+                FunctionSignature {
+                    param_types: vec![DataType::I32],
+                    return_type: vec![],
+                },
+            )],
+        ),
     ];
 
     valid_system_apis

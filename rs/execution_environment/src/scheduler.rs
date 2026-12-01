@@ -1304,6 +1304,7 @@ impl Scheduler for SchedulerImpl {
                             refund: Cycles::zero(),
                             response_payload: response.payload,
                             deadline: NO_DEADLINE,
+                            caps: Vec::new(),
                         }
                         .into(),
                     ),

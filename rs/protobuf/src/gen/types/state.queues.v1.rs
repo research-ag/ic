@@ -80,6 +80,30 @@ pub struct Request {
     /// canister. Absent if not cached.
     #[prost(message, optional, tag = "10")]
     pub effective_canister_id: ::core::option::Option<super::super::super::types::v1::CanisterId>,
+    /// Capabilities prototype: invoked badge, attached capabilities, caller suppression.
+    #[prost(message, optional, tag = "11")]
+    pub caps: ::core::option::Option<RequestCaps>,
+}
+/// Capabilities prototype: an unforgeable reference to `target`, tagged with
+/// a badge chosen by `target` when minting it.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct Capability {
+    #[prost(message, optional, tag = "1")]
+    pub target: ::core::option::Option<super::super::super::types::v1::CanisterId>,
+    #[prost(uint64, tag = "2")]
+    pub badge: u64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RequestCaps {
+    /// Badge of the capability through which the request was sent (if any).
+    #[prost(uint64, optional, tag = "1")]
+    pub invoked_badge: ::core::option::Option<u64>,
+    /// Capabilities transferred to the receiver.
+    #[prost(message, repeated, tag = "2")]
+    pub attached: ::prost::alloc::vec::Vec<Capability>,
+    /// If set, the callee observes the anonymous principal as caller.
+    #[prost(bool, tag = "3")]
+    pub suppress_caller: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct RejectContext {
@@ -101,6 +125,9 @@ pub struct Response {
     /// If non-zero, this is a best-effort call.
     #[prost(uint32, tag = "8")]
     pub deadline_seconds: u32,
+    /// Capabilities prototype: capabilities transferred to the originator.
+    #[prost(message, repeated, tag = "9")]
+    pub caps: ::prost::alloc::vec::Vec<Capability>,
     #[prost(oneof = "response::ResponsePayload", tags = "5, 6")]
     pub response_payload: ::core::option::Option<response::ResponsePayload>,
 }

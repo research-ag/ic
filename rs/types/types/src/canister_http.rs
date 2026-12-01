@@ -1656,6 +1656,7 @@ mod tests {
                 metadata: Default::default(),
                 deadline: NO_DEADLINE,
                 effective_canister_id: None,
+                caps: None,
             }),
             time: UNIX_EPOCH,
             replication: Replication::FullyReplicated,
@@ -1703,6 +1704,7 @@ mod tests {
                 metadata: Default::default(),
                 deadline,
                 effective_canister_id: None,
+                caps: None,
             }),
             time,
             replication: Replication::FullyReplicated,
@@ -1749,6 +1751,7 @@ mod tests {
                 metadata: Default::default(),
                 deadline: NO_DEADLINE,
                 effective_canister_id: None,
+                caps: None,
             }),
             time: UNIX_EPOCH,
             replication: Replication::FullyReplicated,
@@ -1828,6 +1831,7 @@ mod tests {
                         metadata: Default::default(),
                         deadline: NO_DEADLINE,
                         effective_canister_id: None,
+                        caps: None,
                     }),
                     time: UNIX_EPOCH,
                     replication: replication.clone(),
@@ -1863,6 +1867,7 @@ mod tests {
                 metadata: Default::default(),
                 deadline: NO_DEADLINE,
                 effective_canister_id: None,
+                caps: None,
             }),
             url: "https://example.com".to_string(),
             max_response_bytes: None,
@@ -2366,6 +2371,7 @@ mod tests {
             metadata: Default::default(),
             deadline: NO_DEADLINE,
             effective_canister_id: None,
+            caps: None,
         }
     }
 

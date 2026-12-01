@@ -3568,6 +3568,7 @@ fn time_out_messages_pushes_correct_reject_responses() {
                     metadata: Default::default(),
                     deadline,
                     effective_canister_id: None,
+                    caps: None,
                 }),
                 time,
             )
@@ -3632,6 +3633,7 @@ fn time_out_messages_pushes_correct_reject_responses() {
                     MR_SYNTHETIC_REJECT_MESSAGE_MAX_LEN
                 )),
                 deadline,
+                caps: Vec::new(),
             })),
             reject_response,
         );

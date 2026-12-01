@@ -2,6 +2,7 @@ use super::sandbox_safe_system_state::SandboxSafeSystemState;
 use ic_interfaces::execution_environment::{Heap, HypervisorError, HypervisorResult};
 use ic_logger::ReplicaLogger;
 use ic_replicated_state::OutputRequest;
+use ic_replicated_state::canister_state::system_state::capabilities::OutputRequestCaps;
 use ic_types::Time;
 use ic_types::{
     CanisterId, NumBytes, PrincipalId,
@@ -58,6 +59,8 @@ pub struct RequestInPrep {
     multiplier_max_size_local_subnet: u64,
     /// If `Some(_)`, this is a best-effort call.
     timeout_seconds: Option<u32>,
+    /// Capabilities prototype: capability handles used by this call.
+    cap_handles: OutputRequestCaps,
 }
 
 impl RequestInPrep {
@@ -128,7 +131,43 @@ impl RequestInPrep {
             max_size_remote_subnet,
             multiplier_max_size_local_subnet,
             timeout_seconds: None,
+            cap_handles: OutputRequestCaps::default(),
         })
+    }
+
+    /// Capabilities prototype: the callee of this call.
+    pub(crate) fn callee(&self) -> PrincipalId {
+        self.callee
+    }
+
+    /// Capabilities prototype: sends this call through the capability with the
+    /// given handle, whose target is `target`. The callee is replaced by the
+    /// capability's target.
+    pub(crate) fn set_invoke_cap(
+        &mut self,
+        handle: u32,
+        target: CanisterId,
+    ) -> HypervisorResult<()> {
+        if self.cap_handles.invoke.is_some() {
+            return Err(HypervisorError::ToolchainContractViolation {
+                error: "ic0.call_with_cap can be called at most once between `ic0.call_new` and `ic0.call_perform`".to_string(),
+            });
+        }
+        self.cap_handles.invoke = Some(handle);
+        self.callee = target.get();
+        Ok(())
+    }
+
+    /// Capabilities prototype: transfers the capability with the given handle
+    /// to the callee.
+    pub(crate) fn attach_cap(&mut self, handle: u32) {
+        self.cap_handles.attach.push(handle);
+    }
+
+    /// Capabilities prototype: the callee will observe the anonymous principal
+    /// as caller.
+    pub(crate) fn suppress_caller(&mut self) {
+        self.cap_handles.suppress_caller = true;
     }
 
     pub(crate) fn set_on_cleanup(&mut self, on_cleanup: WasmClosure) -> HypervisorResult<()> {
@@ -203,6 +242,7 @@ pub(crate) fn into_output_request(
         max_size_remote_subnet,
         multiplier_max_size_local_subnet,
         timeout_seconds,
+        cap_handles,
     }: RequestInPrep,
     call_context_id: CallContextId,
     sandbox_safe_system_state: &mut SandboxSafeSystemState,
@@ -265,6 +305,12 @@ pub(crate) fn into_output_request(
         on_reply,
         on_reject,
         on_cleanup,
+        cap_handles: if cap_handles.is_empty() {
+            None
+        } else {
+            Some(Box::new(cap_handles))
+        },
+        resolved_caps: None,
     };
     // We cannot call `OutputRequest::payload_size_bytes()` before constructing the
     // request, so ensure our separate calculation matches the actual size.

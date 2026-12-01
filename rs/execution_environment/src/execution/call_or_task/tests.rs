@@ -1497,3 +1497,142 @@ fn test_call_context_instructions_executed_is_updated_on_err_update() {
         .unwrap();
     assert!(call_context_manager.call_contexts().is_empty());
 }
+
+/// Capabilities prototype: a canister whose `work` update method burns
+/// instructions (so that it is sliced by DTS) and then replies with
+/// `[msg_cap_count][msg_cap_get(0)][msg_cap_get(1)][cap_mint(7)]` (as
+/// little-endian `u32`s).
+const CAPS_LONG_UPDATE_WAT: &str = r#"
+    (module
+        (import "ic0" "msg_reply_data_append" (func $reply_append (param i32 i32)))
+        (import "ic0" "msg_reply" (func $reply))
+        (import "ic0" "msg_cap_count" (func $msg_cap_count (result i32)))
+        (import "ic0" "msg_cap_get" (func $msg_cap_get (param i32) (result i32)))
+        (import "ic0" "cap_mint" (func $cap_mint (param i64) (result i32)))
+        (memory 1)
+        (func (export "canister_update work") (local i32)
+            (loop $burn
+                (local.set 0 (i32.add (local.get 0) (i32.const 1)))
+                (br_if $burn (i32.lt_u (local.get 0) (i32.const 200000))))
+            (i32.store (i32.const 0) (call $msg_cap_count))
+            (i32.store (i32.const 4) (call $msg_cap_get (i32.const 0)))
+            (i32.store (i32.const 8) (call $msg_cap_get (i32.const 1)))
+            (i32.store (i32.const 12) (call $cap_mint (i64.const 7)))
+            (call $reply_append (i32.const 0) (i32.const 16))
+            (call $reply))
+    )"#;
+
+/// Capabilities prototype: the capabilities carried by a request are installed
+/// into the callee's c-list exactly once, even if the DTS execution of the
+/// request is paused, aborted and restarted (several times).
+#[test]
+fn dts_abort_installs_request_capabilities_once() {
+    use ic_replicated_state::InputQueueType;
+    use ic_test_utilities_types::{ids::canister_test_id, messages::RequestBuilder};
+    use ic_types::messages::{Capability, Payload, RequestCaps, RequestOrResponse};
+
+    let mut test = ExecutionTestBuilder::new()
+        .with_instruction_limit(1_000_000_000)
+        .with_slice_instruction_limit(100_000)
+        .with_manual_execution()
+        // Uses only WAT canisters.
+        .with_precompiled_universal_canister(false)
+        .build();
+    let caller = canister_test_id(55);
+    let callee = test.canister_from_wat(CAPS_LONG_UPDATE_WAT).unwrap();
+
+    let caps = vec![
+        Capability {
+            target: canister_test_id(100),
+            badge: 1,
+        },
+        Capability {
+            target: canister_test_id(101),
+            badge: 2,
+        },
+    ];
+    let mut request = RequestBuilder::new()
+        .sender(caller)
+        .receiver(callee)
+        .method_name("work")
+        .build();
+    request.caps = Some(Box::new(RequestCaps {
+        invoked_badge: None,
+        attached: caps.clone(),
+        suppress_caller: false,
+    }));
+    test.canister_state_mut(callee)
+        .push_input(
+            RequestOrResponse::Request(request.into()),
+            &mut (1_i64 << 40),
+            SubnetType::Application,
+            InputQueueType::LocalSubnet,
+        )
+        .unwrap();
+
+    let assert_clist_empty = |test: &ExecutionTest| {
+        let state = &test.canister_state(callee).system_state.capabilities;
+        assert!(state.clist.is_empty(), "{:?}", state.clist);
+        assert_eq!(state.next_handle, 0);
+    };
+
+    // Pause and abort twice: the clean state never contains the capabilities.
+    for _ in 0..2 {
+        test.execute_slice(callee);
+        assert_eq!(
+            test.canister_state(callee).next_execution(),
+            NextExecution::ContinueLong
+        );
+        assert_clist_empty(&test);
+        // Resume once (paused again).
+        test.execute_slice(callee);
+        assert_eq!(
+            test.canister_state(callee).next_execution(),
+            NextExecution::ContinueLong
+        );
+        assert_clist_empty(&test);
+        test.abort_all_paused_executions();
+        assert_clist_empty(&test);
+    }
+
+    // Run the restarted execution to completion (over several slices).
+    test.execute_message(callee);
+    assert_eq!(
+        test.canister_state(callee).next_execution(),
+        NextExecution::None
+    );
+
+    // Each incoming capability is installed exactly once (handles 0 and 1),
+    // followed by the capability minted by the execution (handle 2).
+    let state = &test.canister_state(callee).system_state.capabilities;
+    let expected: BTreeMap<u32, Capability> = [
+        (0, caps[0]),
+        (1, caps[1]),
+        (
+            2,
+            Capability {
+                target: callee,
+                badge: 7,
+            },
+        ),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(state.clist, expected);
+    assert_eq!(state.next_handle, 3);
+
+    // The execution saw the same handles.
+    let responses: Vec<_> = test.canister_state_mut(callee).output_into_iter().collect();
+    assert_eq!(responses.len(), 1);
+    let RequestOrResponse::Response(response) = &responses[0] else {
+        panic!("expected a response, got {:?}", responses[0]);
+    };
+    let Payload::Data(data) = &response.response_payload else {
+        panic!("expected a reply, got {:?}", response.response_payload);
+    };
+    let words: Vec<u32> = data
+        .chunks(4)
+        .map(|w| u32::from_le_bytes(w.try_into().unwrap()))
+        .collect();
+    assert_eq!(words, vec![2, 0, 1, 2]);
+}

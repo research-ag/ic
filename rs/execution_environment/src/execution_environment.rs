@@ -855,6 +855,7 @@ impl ExecutionEnvironment {
                                 refund: request.payment,
                                 response_payload: response.response_payload.clone(),
                                 deadline: request.deadline,
+                                caps: Vec::new(),
                             }
                             .into(),
                         );
@@ -936,6 +937,7 @@ impl ExecutionEnvironment {
                                     ),
                                 ),
                                 deadline: request.deadline,
+                                caps: Vec::new(),
                             }
                             .into(),
                         );
@@ -1591,6 +1593,7 @@ impl ExecutionEnvironment {
                                     ),
                                 ),
                                 deadline: request.deadline,
+                                caps: Vec::new(),
                             }
                             .into(),
                         );
@@ -1734,6 +1737,7 @@ impl ExecutionEnvironment {
                                     ),
                                 ),
                                 deadline: request.deadline,
+                                caps: Vec::new(),
                             }
                             .into(),
                         );
@@ -2556,7 +2560,37 @@ impl ExecutionEnvironment {
                                 ),
                             )),
                             deadline,
+                            caps: Vec::new(),
                         }),
+                        instructions_used: NumInstructions::from(0),
+                        heap_delta: NumBytes::from(0),
+                        call_duration: None,
+                    };
+                }
+                // Capabilities prototype: reject requests sent through a
+                // capability that the callee has revoked, before the callee
+                // sees them.
+                if let Some(badge) = request.caps.as_ref().and_then(|caps| caps.invoked_badge)
+                    && canister.system_state.capabilities.is_revoked(badge)
+                {
+                    let canister_id = canister.canister_id();
+                    let response = Response {
+                        originator: request.sender,
+                        respondent: canister_id,
+                        originator_reply_callback: request.sender_reply_callback,
+                        refund: request.payment,
+                        response_payload: Payload::Reject(RejectContext::new(
+                            RejectCode::CanisterReject,
+                            format!(
+                                "Capability with badge {badge} to canister {canister_id} has been revoked."
+                            ),
+                        )),
+                        deadline: request.deadline,
+                        caps: Vec::new(),
+                    };
+                    return ExecuteMessageResult::Finished {
+                        canister,
+                        response: ExecutionResponse::Request(response),
                         instructions_used: NumInstructions::from(0),
                         heap_delta: NumBytes::from(0),
                         call_duration: None,
@@ -3707,6 +3741,7 @@ impl ExecutionEnvironment {
                         refund,
                         response_payload: payload,
                         deadline: req.deadline,
+                        caps: Vec::new(),
                     };
 
                     state.push_subnet_output_response(response.into());
@@ -3823,6 +3858,7 @@ impl ExecutionEnvironment {
                             format!("Canister {canister_id}'s stop request cancelled"),
                         )),
                         deadline,
+                        caps: Vec::new(),
                     };
                     state.push_subnet_output_response(response.into());
                 }
@@ -4840,6 +4876,7 @@ impl ExecutionEnvironment {
                     refund: *cycles,
                     response_payload,
                     deadline: *deadline,
+                    caps: Vec::new(),
                 };
                 state.push_subnet_output_response(response.into());
             }

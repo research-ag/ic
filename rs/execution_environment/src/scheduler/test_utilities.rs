@@ -1517,6 +1517,8 @@ impl TestWasmExecutorCore {
             on_reply: closure.clone(),
             on_reject: closure,
             on_cleanup: None,
+            cap_handles: None,
+            resolved_caps: None,
         };
         if let Err(req) = system_state.push_output_request(
             canister_current_memory_usage,

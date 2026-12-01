@@ -22,6 +22,7 @@ impl Default for ResponseBuilder {
                 refund: Cycles::zero(),
                 response_payload: rpb.build(),
                 deadline: NO_DEADLINE,
+                caps: Vec::new(),
             },
         }
     }

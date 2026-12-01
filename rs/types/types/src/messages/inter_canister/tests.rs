@@ -38,6 +38,7 @@ fn same_hash_with_zero_deadline() {
         refund: Cycles::new(4),
         response_payload: Payload::Data(vec![5]),
         deadline: NO_DEADLINE,
+        caps: Vec::new(),
     };
 
     assert_eq!(hash(&old_response), hash(&new_response));
@@ -59,6 +60,7 @@ fn different_hash_with_nonzero_deadline() {
         refund: Cycles::new(4),
         response_payload: Payload::Data(vec![5]),
         deadline: CoarseTime::from_secs_since_unix_epoch(6),
+        caps: Vec::new(),
     };
 
     assert_ne!(hash(&old_response), hash(&new_response));
@@ -88,6 +90,7 @@ fn max_response_count_bytes() {
         refund: Cycles::new(4),
         response_payload: Payload::Data(vec![5; MAX_INTER_CANISTER_PAYLOAD_IN_BYTES_U64 as usize]),
         deadline: NO_DEADLINE,
+        caps: Vec::new(),
     };
     // Its payload size must be exactly `MAX_INTER_CANISTER_PAYLOAD_IN_BYTES`.
     assert_eq!(
@@ -112,6 +115,7 @@ fn max_response_count_bytes() {
                 .collect::<String>(),
         }),
         deadline: NO_DEADLINE,
+        caps: Vec::new(),
     };
     // Its payload size must be exactly `MAX_INTER_CANISTER_PAYLOAD_IN_BYTES`.
     assert_eq!(
@@ -196,6 +200,7 @@ fn start_canister_request(target: CanisterId) -> Request {
         metadata: Default::default(),
         deadline: NO_DEADLINE,
         effective_canister_id: None,
+        caps: None,
     }
 }
 

@@ -163,6 +163,7 @@ mod tests {
                 metadata: Default::default(),
                 deadline: NO_DEADLINE,
                 effective_canister_id: None,
+                caps: None,
             }),
             url: String::new(),
             max_response_bytes: None,
